@@ -20,6 +20,13 @@ https://github.com/IOTA8/MergeTales.git?path=/Packages/com.iota8.mergetales#v0.0
 
 The package lives at `Packages/com.iota8.mergetales/`. This repository root is a Unity 6 development project pinned to **6000.6.10f1**; the package declares a minimum of **6000.0**.
 
+## Docs
+
+- [Architecture overview](docs/architecture.md) — principles, assemblies, layers, command/event flow, determinism (pre-release; subject to change)
+- [Dev setup](docs/dev-setup.md) — Unity install, opening the project, EditMode/PlayMode tests, CI
+- [Upstream policy](docs/upstream-policy.md) — public vs private content
+- [CI Unity license](docs/ci-unity-license.md) — Personal seat activation for game-ci
+
 ## License
 
 MIT — see [LICENSE](LICENSE). Copyright Harnish Patel / IOTA8.
