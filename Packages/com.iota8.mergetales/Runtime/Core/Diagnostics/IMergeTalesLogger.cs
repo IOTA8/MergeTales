@@ -2,7 +2,7 @@ using System;
 
 namespace MergeTales.Core.Diagnostics
 {
-    /// <summary>Logger sink used by Core (no UnityEngine dependency).</summary>
+    /// <summary>Logger sink used by Core (pure C#; no engine logging APIs).</summary>
     public interface IMergeTalesLogger
     {
         /// <summary>Writes a log entry.</summary>
