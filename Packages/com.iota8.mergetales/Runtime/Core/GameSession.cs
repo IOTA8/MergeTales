@@ -9,10 +9,10 @@ namespace MergeTales.Core
 {
     /// <summary>
     /// Application façade: executes commands, publishes events, applies ticks.
-    /// Skeleton: command handlers are not registered yet (DropCommand arrives in C4).
     /// </summary>
     public sealed class GameSession
     {
+        private readonly DropCommandExecutor _dropExecutor;
         private bool _executing;
         private bool _isDirty;
 
@@ -34,7 +34,7 @@ namespace MergeTales.Core
         /// <summary>Session options.</summary>
         public SessionConfig Config { get; }
 
-        /// <summary>True when an undo entry is available. Skeleton always returns false.</summary>
+        /// <summary>True when an undo entry is available. Undo lands with D2 wiring.</summary>
         public bool CanUndo => false;
 
         /// <summary>True when state changed since the last <see cref="MarkSaved"/>.</summary>
@@ -63,11 +63,29 @@ namespace MergeTales.Core
             Random = random ?? throw new ArgumentNullException(nameof(random));
             Config = config ?? SessionConfig.Default;
             Events = events ?? new EventBus();
+            _dropExecutor = new DropCommandExecutor();
+        }
+
+        /// <summary>Validates and applies a <see cref="DropCommand"/> (move, merge, or swap).</summary>
+        /// <param name="command">Drop command.</param>
+        /// <returns>Success or typed rejection.</returns>
+        public CommandResult Execute(in DropCommand command)
+        {
+            BeginExecute();
+            try
+            {
+                Tick();
+                return _dropExecutor.Execute(this, in command);
+            }
+            finally
+            {
+                EndExecute();
+            }
         }
 
         /// <summary>
-        /// Validates and applies a command. Skeleton has no handlers yet and rejects with
-        /// <see cref="CommandFailure.UnknownContent"/> while publishing <see cref="CommandRejectedEvent"/>.
+        /// Validates and applies a command. Commands without a registered handler reject with
+        /// <see cref="CommandFailure.UnknownContent"/>. Prefer the typed <see cref="Execute(in DropCommand)"/> overload for drops.
         /// </summary>
         /// <typeparam name="TCommand">Command struct type.</typeparam>
         /// <param name="command">Command to execute.</param>
@@ -75,34 +93,33 @@ namespace MergeTales.Core
         public CommandResult Execute<TCommand>(in TCommand command)
             where TCommand : struct, ICommand
         {
-            if (_executing)
+            if (typeof(TCommand) == typeof(DropCommand))
             {
-                throw new InvalidOperationException("Re-entrant GameSession.Execute is not allowed.");
+                // Route without requiring callers to pick the overload; one box on this uncommon path.
+                DropCommand drop = (DropCommand)(object)command;
+                return Execute(in drop);
             }
 
-            _executing = true;
+            BeginExecute();
             try
             {
                 Tick();
-
-                // Skeleton: handlers land with DropCommand (C4) and later features.
                 CommandResult result = CommandResult.Reject(CommandFailure.UnknownContent);
                 Events.Publish(new CommandRejectedEvent(command.Name, result.Failure));
                 return result;
             }
             finally
             {
-                _executing = false;
+                EndExecute();
             }
         }
 
         /// <summary>
         /// Applies time-based updates (energy regen, generator recharge, bubble expiry).
-        /// Skeleton is a no-op until those services exist.
+        /// No-op until those services exist.
         /// </summary>
         public void Tick()
         {
-            // Intentionally empty in the C3b skeleton.
             _ = Clock.UtcNowUnixSeconds;
         }
 
@@ -116,6 +133,21 @@ namespace MergeTales.Core
         internal void MarkDirty()
         {
             _isDirty = true;
+        }
+
+        private void BeginExecute()
+        {
+            if (_executing)
+            {
+                throw new InvalidOperationException("Re-entrant GameSession.Execute is not allowed.");
+            }
+
+            _executing = true;
+        }
+
+        private void EndExecute()
+        {
+            _executing = false;
         }
     }
 }
