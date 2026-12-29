@@ -1,0 +1,28 @@
+{
+  "name": "com.iota8.mergetales",
+  "version": "0.0.1",
+  "displayName": "MergeTales",
+  "description": "Free, MIT-licensed merge-2 framework for Unity 6 with story and decoration layers, designer tools, deterministic core and versioned saves.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "documentationUrl": "https://iota8.github.io/MergeTales/",
+  "changelogUrl": "https://github.com/IOTA8/MergeTales/blob/main/Packages/com.iota8.mergetales/CHANGELOG.md",
+  "licensesUrl": "https://github.com/IOTA8/MergeTales/blob/main/LICENSE",
+  "keywords": [
+    "merge",
+    "merge-2",
+    "puzzle",
+    "mobile",
+    "story",
+    "decoration"
+  ],
+  "author": {
+    "name": "MergeTales contributors",
+    "url": "https://github.com/IOTA8/MergeTales"
+  },
+  "dependencies": {
+    "com.unity.inputsystem": "1.11.0",
+    "com.unity.ugui": "2.0.0",
+    "com.unity.nuget.newtonsoft-json": "3.2.2"
+  }
+}

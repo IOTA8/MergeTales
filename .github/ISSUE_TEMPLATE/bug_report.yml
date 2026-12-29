@@ -1,0 +1,75 @@
+name: Bug report
+description: Report a problem in MergeTales
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve MergeTales. Please fill in every section you can.
+  - type: input
+    id: package-version
+    attributes:
+      label: Package version
+      description: package.json version or git tag/commit
+      placeholder: 0.0.1 / main @ abc1234
+    validations:
+      required: true
+  - type: input
+    id: unity-version
+    attributes:
+      label: Unity version
+      description: Exact editor version from Help → About Unity
+      placeholder: 6000.6.10f1
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Editor (macOS)
+        - Editor (Windows)
+        - Editor (Linux)
+        - Android
+        - iOS
+        - WebGL
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What went wrong?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps starting from a clean project or the sample
+      placeholder: |
+        1. …
+        2. …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / screenshots
+      description: Paste relevant Console output or attach screenshots

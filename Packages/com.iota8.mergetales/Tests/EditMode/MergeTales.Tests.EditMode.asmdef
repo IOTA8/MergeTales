@@ -1,0 +1,30 @@
+{
+  "name": "MergeTales.Tests.EditMode",
+  "rootNamespace": "MergeTales.Tests",
+  "references": [
+    "MergeTales.Core",
+    "MergeTales.Data",
+    "MergeTales.Save",
+    "MergeTales.Editor",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Newtonsoft.Json.dll"
+  ],
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false,
+  "noEngineReferences": false
+}

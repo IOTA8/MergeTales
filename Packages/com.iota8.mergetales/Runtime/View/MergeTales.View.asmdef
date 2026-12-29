@@ -1,0 +1,17 @@
+{
+  "name": "MergeTales.View",
+  "rootNamespace": "MergeTales.View",
+  "references": [
+    "MergeTales.Core",
+    "MergeTales.Data",
+    "MergeTales.Save",
+    "Unity.InputSystem",
+    "UnityEngine.UI"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "autoReferenced": true,
+  "noEngineReferences": false
+}

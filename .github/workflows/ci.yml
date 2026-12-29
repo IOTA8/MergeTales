@@ -1,0 +1,117 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate-content:
+    name: Validate sample content and repo hygiene
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check private-content markers
+        run: bash Tools/check-private-content.sh
+
+      - name: Check licenses and credits
+        run: python3 Tools/check-licenses.py
+
+      - name: Check Core has no engine references
+        run: |
+          set -euo pipefail
+          grep -q '"noEngineReferences": true' Packages/com.iota8.mergetales/Runtime/Core/MergeTales.Core.asmdef
+          if grep -rn "UnityEngine" Packages/com.iota8.mergetales/Runtime/Core --include='*.cs'; then
+            echo "MergeTales.Core must not reference UnityEngine" >&2
+            exit 1
+          fi
+          if grep -rnE 'DateTime\.(Now|UtcNow)|UnityEngine\.Random' Packages/com.iota8.mergetales/Runtime/Core --include='*.cs'; then
+            echo "MergeTales.Core must not call DateTime.Now/UtcNow or UnityEngine.Random" >&2
+            exit 1
+          fi
+
+      - name: Validate package and asmdef JSON
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("Packages/com.iota8.mergetales")
+          json.loads((root / "package.json").read_text())
+          for path in root.rglob("*.asmdef"):
+              json.loads(path.read_text())
+              print(f"ok {path}")
+          PY
+
+  check-unity-secrets:
+    name: Check Unity license secrets
+    runs-on: ubuntu-latest
+    outputs:
+      unity_ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Detect UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD
+        id: check
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -n "${UNITY_LICENSE}" ] || { [ -n "${UNITY_EMAIL}" ] && [ -n "${UNITY_PASSWORD}" ]; }; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Unity license secrets are present; game-ci tests will run."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Unity tests skipped::Repository secrets UNITY_LICENSE (or UNITY_EMAIL and UNITY_PASSWORD) are not set yet. Configure them under Settings → Secrets and variables → Actions, then re-run CI."
+          fi
+
+  test:
+    name: ${{ matrix.testMode }} tests (Unity ${{ matrix.unityVersion }})
+    needs: [validate-content, check-unity-secrets]
+    if: needs.check-unity-secrets.outputs.unity_ready == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 6000.0 LTS (declared minimum) and the team's development editor
+        unityVersion: ["6000.0.40f1", "6000.6.10f1"]
+        testMode: [editmode, playmode]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ matrix.unityVersion }}-${{ matrix.testMode }}-${{ hashFiles('Packages/manifest.json', 'Packages/packages-lock.json', 'ProjectSettings/ProjectVersion.txt') }}
+          restore-keys: |
+            Library-${{ matrix.unityVersion }}-${{ matrix.testMode }}-
+
+      - name: Run tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: ${{ matrix.unityVersion }}
+          testMode: ${{ matrix.testMode }}
+          artifactsPath: test-results-${{ matrix.testMode }}
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+          checkName: ${{ matrix.testMode }} results (Unity ${{ matrix.unityVersion }})
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.testMode }}-${{ matrix.unityVersion }}
+          path: test-results-${{ matrix.testMode }}

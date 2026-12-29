@@ -1,0 +1,16 @@
+{
+  "name": "MergeTales.Save",
+  "rootNamespace": "MergeTales.Save",
+  "references": [
+    "MergeTales.Core"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Newtonsoft.Json.dll"
+  ],
+  "autoReferenced": true,
+  "noEngineReferences": false
+}
