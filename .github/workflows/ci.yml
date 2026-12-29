@@ -29,18 +29,11 @@ jobs:
       - name: Check licenses and credits
         run: python3 Tools/check-licenses.py
 
-      - name: Check Core has no engine references
+      - name: Check Core purity and determinism
         run: |
           set -euo pipefail
-          grep -q '"noEngineReferences": true' Packages/com.iota8.mergetales/Runtime/Core/MergeTales.Core.asmdef
-          if grep -rn "UnityEngine" Packages/com.iota8.mergetales/Runtime/Core --include='*.cs'; then
-            echo "MergeTales.Core must not reference UnityEngine" >&2
-            exit 1
-          fi
-          if grep -rnE 'DateTime\.(Now|UtcNow)|UnityEngine\.Random' Packages/com.iota8.mergetales/Runtime/Core --include='*.cs'; then
-            echo "MergeTales.Core must not call DateTime.Now/UtcNow or UnityEngine.Random" >&2
-            exit 1
-          fi
+          python3 Tools/check-core-purity.py
+          python3 Tools/check-core-purity.py --self-test
 
       - name: Validate package and asmdef JSON
         run: |
@@ -54,6 +47,25 @@ jobs:
           # Unity 6 serializes this as activeInputHandler (not m_ActiveInputHandler).
           # -1 / missing makes Input System throw during PlayMode tests.
           grep -qx '  activeInputHandler: 1' ProjectSettings/ProjectSettings.asset
+
+  headless-core-tests:
+    name: headless core tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore, build, and test headless Core
+        run: |
+          set -euo pipefail
+          dotnet test Tools/HeadlessTests/MergeTales.HeadlessTests.sln \
+            --configuration Release \
+            --verbosity minimal
 
   check-unity-secrets:
     name: Check Unity license secrets

@@ -57,6 +57,12 @@ ExportedObj/
 *.VC.db
 .vsconfig
 
+# Keep the headless Core .NET test projects (not Unity-generated).
+!/Tools/HeadlessTests/**/*.csproj
+!/Tools/HeadlessTests/**/*.sln
+/Tools/HeadlessTests/**/[Bb]in/
+/Tools/HeadlessTests/**/[Oo]bj/
+
 # Unity3D generated meta files
 *.pidb.meta
 *.pdb.meta

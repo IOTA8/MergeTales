@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Core board state (`BoardState`, `Cell`, `ItemInstance`) with place / move / remove / swap, monotonic instance ids, and locked / webbed data fields (D8).
 - Core content model (`ContentId`, `CellCoord`, `ItemDefinition`, `MergeChain`, `ContentDatabase`) with stable string ids, tier / next-tier lookup, and duplicate-id validation.
 - Week-0 package skeleton: Core, Data, Save, View, Editor and test assemblies with placeholder types.
+- Headless Core test harness under `Tools/HeadlessTests/` (netstandard2.1 + NUnit, no Unity) and CI job `headless core tests`.
+- `Tools/check-core-purity.py` guards: no Unity refs in Core, no direct time/RNG reads outside `SystemClock`, `noEngineReferences: true`.
 
 ### Fixed
 
