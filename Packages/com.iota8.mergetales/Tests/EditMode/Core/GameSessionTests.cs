@@ -45,14 +45,23 @@ namespace MergeTales.Tests.Core
         public void Execute_Reentrancy_Throws()
         {
             GameSession session = CreateSession();
+            Exception inner = null;
             session.Events.Subscribe<CommandRejectedEvent>(_ =>
             {
-                session.Execute(new UndoCommand());
+                try
+                {
+                    session.Execute(new UndoCommand());
+                }
+                catch (Exception ex)
+                {
+                    inner = ex;
+                }
             });
 
-            Assert.That(
-                () => session.Execute(new DropCommand(new CellCoord(0, 0), new CellCoord(1, 0))),
-                Throws.TypeOf<InvalidOperationException>());
+            session.Execute(new DropCommand(new CellCoord(0, 0), new CellCoord(1, 0)));
+
+            // EventBus catches handler exceptions; re-entrancy still throws when the handler runs.
+            Assert.That(inner, Is.TypeOf<InvalidOperationException>());
         }
 
         [Test]
