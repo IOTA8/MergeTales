@@ -55,20 +55,22 @@ jobs:
     outputs:
       unity_ready: ${{ steps.check.outputs.ready }}
     steps:
-      - name: Detect UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD
+      - name: Detect UNITY_EMAIL / UNITY_PASSWORD
         id: check
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -n "${UNITY_LICENSE}" ] || { [ -n "${UNITY_EMAIL}" ] && [ -n "${UNITY_PASSWORD}" ]; }; then
+          # Unity 6 Personal CI uses game-ci's "personal" path (email + password).
+          # A Hub-exported .ulf alone is not enough and must not be passed as
+          # UNITY_LICENSE — see docs/ci-unity-license.md.
+          if [ -n "${UNITY_EMAIL}" ] && [ -n "${UNITY_PASSWORD}" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "Unity license secrets are present; game-ci tests will run."
+            echo "Unity account secrets are present; game-ci tests will run (personal activation)."
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Unity tests skipped::Repository secrets UNITY_LICENSE (or UNITY_EMAIL and UNITY_PASSWORD) are not set yet. Configure them under Settings → Secrets and variables → Actions, then re-run CI."
+            echo "::notice title=Unity tests skipped::Repository secrets UNITY_EMAIL and UNITY_PASSWORD are not set yet. Configure them under Settings → Secrets and variables → Actions, then re-run CI. See docs/ci-unity-license.md."
           fi
 
   test:
@@ -78,6 +80,9 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Unity accepts ~10 licensing logins per minute per account; keep the
+      # matrix from stampeding personal activation (game-ci/cli#362).
+      max-parallel: 2
       matrix:
         # 6000.0 LTS (declared minimum) and the team's development editor
         unityVersion: ["6000.0.40f1", "6000.6.10f1"]
@@ -99,7 +104,14 @@ jobs:
       - name: Run tests
         uses: game-ci/unity-test-runner@v4
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          # Do not pass UNITY_LICENSE. With a .ulf present, game-ci CLI v0.1.x
+          # selects Licensing method: file (-manualLicenseFile). On Unity 6,
+          # Hub Personal .ulf files fail with:
+          #   [Licensing::Client] Error: Code 400 ... TimeStamp validation failed
+          # and the file→personal fallback only runs for "Machine bindings don't
+          # match" (game-ci/unity-test-runner#336). Email + password alone
+          # selects the personal path (Unity.Licensing.Client --activate-all
+          # --include-personal). See docs/ci-unity-license.md.
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
