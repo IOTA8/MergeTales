@@ -3,9 +3,7 @@
   "rootNamespace": "MergeTales.Tests",
   "references": [
     "MergeTales.Core",
-    "MergeTales.View",
-    "UnityEngine.TestRunner",
-    "UnityEditor.TestRunner"
+    "MergeTales.View"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

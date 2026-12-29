@@ -10,3 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Week-0 package skeleton: Core, Data, Save, View, Editor and test assemblies with placeholder types.
+
+### Fixed
+
+- Test asmdefs no longer list `UnityEngine.TestRunner` / `UnityEditor.TestRunner` beside `optionalUnityReferences: ["TestAssemblies"]`. Unity 6 treats that as a duplicate-reference compiler error.
