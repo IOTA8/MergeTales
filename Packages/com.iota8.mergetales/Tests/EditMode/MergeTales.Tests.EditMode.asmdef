@@ -5,9 +5,7 @@
     "MergeTales.Core",
     "MergeTales.Data",
     "MergeTales.Save",
-    "MergeTales.Editor",
-    "UnityEngine.TestRunner",
-    "UnityEditor.TestRunner"
+    "MergeTales.Editor"
   ],
   "includePlatforms": [
     "Editor"

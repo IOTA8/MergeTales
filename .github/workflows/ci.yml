@@ -9,6 +9,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+  checks: write
+
 jobs:
   validate-content:
     name: Validate sample content and repo hygiene
@@ -39,15 +43,15 @@ jobs:
       - name: Validate package and asmdef JSON
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          root = Path("Packages/com.iota8.mergetales")
-          json.loads((root / "package.json").read_text())
-          for path in root.rglob("*.asmdef"):
-              json.loads(path.read_text())
-              print(f"ok {path}")
-          PY
+          python3 -c "import json; json.load(open('Packages/com.iota8.mergetales/package.json'))"
+          python3 Tools/check-asmdefs.py
+
+      - name: Check Active Input Handling
+        run: |
+          set -euo pipefail
+          # Unity 6 serializes this as activeInputHandler (not m_ActiveInputHandler).
+          # -1 / missing makes Input System throw during PlayMode tests.
+          grep -qx '  activeInputHandler: 1' ProjectSettings/ProjectSettings.asset
 
   check-unity-secrets:
     name: Check Unity license secrets
