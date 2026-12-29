@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
 
+# Per-ref: cancel superseded commits on the same PR/branch so only the latest
+# head's required checks matter. Does not serialize Unity across the repo.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -78,15 +80,27 @@ jobs:
           fi
 
   test:
+    # Keep this exact name: required checks match
+    #   editmode|playmode tests (Unity 6000.0.40f1|6000.6.10f1)
     name: ${{ matrix.testMode }} tests (Unity ${{ matrix.unityVersion }})
     needs: [validate-content, check-unity-secrets]
     if: needs.check-unity-secrets.outputs.unity_ready == 'true'
     runs-on: ubuntu-latest
+    # Repo-wide Personal activation gate. queue:max keeps up to 100 pending
+    # Unity jobs (FIFO) instead of silently replacing older pending ones, so
+    # required checks are not dropped when several PRs and main push at once.
+    # cancel-in-progress stays false here; superseded commits are cancelled by
+    # the workflow-level concurrency group above.
+    concurrency:
+      group: unity-personal-activation
+      cancel-in-progress: false
+      queue: max
     strategy:
       fail-fast: false
-      # Unity accepts ~10 licensing logins per minute per account; keep the
-      # matrix from stampeding personal activation (game-ci/cli#362).
-      max-parallel: 2
+      # One matrix leg at a time inside a workflow run; combines with the
+      # repo-wide concurrency group so only one personal activation is in
+      # flight across MergeTales CI (game-ci/cli#362, Unity ~10 logins/min).
+      max-parallel: 1
       matrix:
         # 6000.0 LTS (declared minimum) and the team's development editor
         unityVersion: ["6000.0.40f1", "6000.6.10f1"]
@@ -105,8 +119,12 @@ jobs:
           restore-keys: |
             Library-${{ matrix.unityVersion }}-${{ matrix.testMode }}-
 
+      # game-ci/unity-test-runner activates Personal, runs tests, and returns
+      # the seat in the same container (do not add unity-return-license on
+      # hosted runners — a second container has a different machine id).
+      # The composite retries activation-only failures (rate-limit / 401).
       - name: Run tests
-        uses: game-ci/unity-test-runner@v4
+        uses: ./.github/actions/unity-test-with-activation-retry
         env:
           # Do not pass UNITY_LICENSE. With a .ulf present, game-ci CLI v0.1.x
           # selects Licensing method: file (-manualLicenseFile). On Unity 6,
