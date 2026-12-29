@@ -23,6 +23,10 @@ Thanks for helping build a free merge-2 framework for Unity 6.
 - Run them from the Unity Test Runner, or rely on the CI workflow once Unity license secrets are configured.
 - New Core logic needs EditMode coverage. Public API changes need XML docs and a changelog line under `[Unreleased]`.
 
+### CI Unity license (maintainers)
+
+CI uses Unity Personal via `UNITY_EMAIL` + `UNITY_PASSWORD` only. Do **not** pass a Hub `.ulf` as `UNITY_LICENSE` into the workflow on Unity 6 — that selects game-ci’s file activation path and fails with `TimeStamp validation failed` ([details and renewal steps](docs/ci-unity-license.md)). Renew the Personal seat before it expires (~monthly) and keep the password secret up to date.
+
 ## Coding standards (summary)
 
 - C# 9 / .NET Standard 2.1; Allman braces; 4 spaces; UTF-8; LF.
