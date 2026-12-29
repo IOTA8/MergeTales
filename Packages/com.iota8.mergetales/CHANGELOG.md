@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Core content model (`ContentId`, `CellCoord`, `ItemDefinition`, `MergeChain`, `ContentDatabase`) with stable string ids, tier / next-tier lookup, and duplicate-id validation.
 - Week-0 package skeleton: Core, Data, Save, View, Editor and test assemblies with placeholder types.
 
 ### Fixed
