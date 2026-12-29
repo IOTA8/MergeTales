@@ -13,14 +13,18 @@ Thanks for helping build a free merge-2 framework for Unity 6.
 
 ## Setup
 
+Step-by-step for macOS (Apple silicon) and Windows: **[docs/dev-setup.md](docs/dev-setup.md)**.
+
 1. Install **Unity 6.6 `6000.6.10f1`** (Apple silicon is the team’s development editor).
 2. Clone this repository and open the project at the repo root.
 3. Confirm Package Manager shows **MergeTales** (`com.iota8.mergetales`) as an embedded package.
 
+Architecture (assemblies, layers, command/event flow, determinism): **[docs/architecture.md](docs/architecture.md)** (pre-release; subject to change).
+
 ## Tests
 
 - EditMode and PlayMode tests live under `Packages/com.iota8.mergetales/Tests/`.
-- Run them from the Unity Test Runner, or rely on the CI workflow once Unity license secrets are configured.
+- Run them from the Unity Test Runner or the command line — see [docs/dev-setup.md](docs/dev-setup.md).
 - New Core logic needs EditMode coverage. Public API changes need XML docs and a changelog line under `[Unreleased]`.
 
 ### CI Unity license (maintainers)
@@ -33,7 +37,7 @@ CI uses Unity Personal via `UNITY_EMAIL` + `UNITY_PASSWORD` only. Do **not** pas
 - `MergeTales.Core` must stay pure C# (`noEngineReferences: true`, no `UnityEngine` usings).
 - Prefer `sealed` classes; `readonly struct` for commands, events, and coordinates.
 - No singletons or static mutable state in runtime assemblies.
-- Full rules live in the architecture document (section 11) and `.editorconfig`.
+- Full contributor rules: [docs/architecture.md](docs/architecture.md) and [`.editorconfig`](.editorconfig).
 
 ## Pull request checklist
 
