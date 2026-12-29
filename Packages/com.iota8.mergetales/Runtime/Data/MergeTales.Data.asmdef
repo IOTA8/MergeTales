@@ -1,0 +1,13 @@
+{
+  "name": "MergeTales.Data",
+  "rootNamespace": "MergeTales.Data",
+  "references": [
+    "MergeTales.Core"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "autoReferenced": true,
+  "noEngineReferences": false
+}
