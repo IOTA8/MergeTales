@@ -141,7 +141,8 @@ crashlytics-build.properties
 .DS_Store
 Thumbs.db
 *.swp
-*~
+*.bak
+# Do not use a blanket "*~" rule: UPM uses Documentation~ and Samples~ folder names.
 
 # Rider / VS Code local
 .idea/
