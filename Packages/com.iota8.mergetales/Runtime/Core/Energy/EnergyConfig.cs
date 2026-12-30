@@ -16,8 +16,9 @@ namespace MergeTales.Core.Energy
         public int RegenAmount { get; }
 
         /// <summary>
-        /// When false, regeneration and capped adds never exceed <see cref="MaxEnergy"/>.
-        /// When true, regeneration may exceed the max (rewards typically use <see cref="IEnergyService.Add"/>).
+        /// When false, <see cref="IEnergyService.Add"/> caps at <see cref="MaxEnergy"/>.
+        /// When true, reward grants via <see cref="IEnergyService.Add"/> may exceed the max.
+        /// Regeneration always caps at <see cref="MaxEnergy"/> (spec 5.6).
         /// </summary>
         public bool RegenAboveMaxAllowed { get; }
 

@@ -11,20 +11,16 @@ namespace MergeTales.Core.Energy
                 return 0;
             }
 
-            if (config.RegenAmount <= 0)
-            {
-                if (state.Current >= config.MaxEnergy && !config.RegenAboveMaxAllowed)
-                {
-                    state.LastRegenUnixSeconds = nowUnixSeconds;
-                }
-
-                return 0;
-            }
-
-            if (state.Current >= config.MaxEnergy && !config.RegenAboveMaxAllowed)
+            // Spec 5.6: regeneration always caps at MaxEnergy (rewards/Add may exceed when configured).
+            if (state.Current >= config.MaxEnergy)
             {
                 // Full: anchor follows now; no banked offline time.
                 state.LastRegenUnixSeconds = nowUnixSeconds;
+                return 0;
+            }
+
+            if (config.RegenAmount <= 0)
+            {
                 return 0;
             }
 
@@ -44,26 +40,16 @@ namespace MergeTales.Core.Energy
 
             int previous = state.Current;
             long gainedLong = ticks * (long)config.RegenAmount;
-
-            if (config.RegenAboveMaxAllowed)
+            long uncapped = previous + gainedLong;
+            state.Current = uncapped >= config.MaxEnergy ? config.MaxEnergy : (int)uncapped;
+            if (state.Current >= config.MaxEnergy)
             {
-                long next = previous + gainedLong;
-                state.Current = next > int.MaxValue ? int.MaxValue : (int)next;
-                state.LastRegenUnixSeconds += ticks * config.RegenIntervalSeconds;
+                state.LastRegenUnixSeconds = nowUnixSeconds;
             }
             else
             {
-                long uncapped = previous + gainedLong;
-                state.Current = uncapped >= config.MaxEnergy ? config.MaxEnergy : (int)uncapped;
-                if (state.Current >= config.MaxEnergy)
-                {
-                    state.LastRegenUnixSeconds = nowUnixSeconds;
-                }
-                else
-                {
-                    // Keep remainder time between ticks.
-                    state.LastRegenUnixSeconds += ticks * config.RegenIntervalSeconds;
-                }
+                // Keep remainder time between ticks.
+                state.LastRegenUnixSeconds += ticks * config.RegenIntervalSeconds;
             }
 
             return state.Current - previous;
@@ -134,7 +120,8 @@ namespace MergeTales.Core.Energy
                 return 0;
             }
 
-            if (state.Current >= config.MaxEnergy && !config.RegenAboveMaxAllowed)
+            // At or above soft max: no countdown (regen never grants above max).
+            if (state.Current >= config.MaxEnergy)
             {
                 return 0;
             }

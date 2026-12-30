@@ -1,8 +1,10 @@
 namespace MergeTales.Core.Commands
 {
     /// <summary>
-    /// Spends energy through the session (tests and non-generator spends).
-    /// Generator taps use <c>TapGeneratorCommand</c>, which spends via the energy service.
+    /// Harness / test command that spends energy through <see cref="GameSession"/>.
+    /// Not a player-facing command from spec 6.1 — gameplay spends go through
+    /// <c>TapGeneratorCommand</c> (and later order/skip commands) via <c>IEnergyService</c>.
+    /// The replay name <c>spend_energy</c> is stable for C5 replay recording.
     /// </summary>
     public readonly struct SpendEnergyCommand : ICommand
     {

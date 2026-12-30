@@ -24,7 +24,10 @@ namespace MergeTales.Core.Energy
         /// <returns>True when the spend succeeded.</returns>
         bool TrySpend(EnergyState state, EnergyConfig config, int amount, long nowUnixSeconds);
 
-        /// <summary>Applies regen, then adds energy (rewards may exceed max when configured).</summary>
+        /// <summary>
+        /// Applies regen, then adds energy. Rewards may exceed <see cref="EnergyConfig.MaxEnergy"/>
+        /// only when <see cref="EnergyConfig.RegenAboveMaxAllowed"/> is true (regen itself never exceeds).
+        /// </summary>
         /// <param name="state">Mutable energy state.</param>
         /// <param name="config">Energy config.</param>
         /// <param name="amount">Amount to add; negative values are ignored.</param>

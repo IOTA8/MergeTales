@@ -49,26 +49,32 @@ namespace MergeTales.Tests.Core.Energy
         }
 
         [Test]
-        public void Regen_DoesNotExceedMax_UnlessConfigured()
+        public void Regen_AlwaysCapsAtMax_AddMayExceedWhenConfigured()
         {
             var clock = new ManualClock(0);
             GameSession session = NewGame(clock, energy: 99, maxEnergy: 100, regenInterval: 10, regenAmount: 5);
 
             clock.Advance(10);
             session.Tick();
-            Assert.That(session.State.Energy.Current, Is.EqualTo(100));
+            Assert.That(session.State.Energy.Current, Is.EqualTo(100), "Regen always caps at MaxEnergy.");
 
-            var above = new ManualClock(0);
-            GameSession allowed = NewGame(
-                above,
+            // Even with RegenAboveMaxAllowed, Tick/ApplyRegen must not exceed max.
+            var aboveClock = new ManualClock(0);
+            GameSession above = NewGame(
+                aboveClock,
                 energy: 99,
                 maxEnergy: 100,
                 regenInterval: 10,
                 regenAmount: 5,
                 regenAboveMax: true);
-            above.Advance(10);
-            allowed.Tick();
-            Assert.That(allowed.State.Energy.Current, Is.EqualTo(104));
+            aboveClock.Advance(10);
+            above.Tick();
+            Assert.That(above.State.Energy.Current, Is.EqualTo(100));
+
+            var service = new EnergyService();
+            var state = new EnergyState(90, 0);
+            service.Add(state, new EnergyConfig(100, 120, 1, true), 50, 0);
+            Assert.That(state.Current, Is.EqualTo(140), "Add may exceed max when RegenAboveMaxAllowed.");
         }
 
         [Test]
