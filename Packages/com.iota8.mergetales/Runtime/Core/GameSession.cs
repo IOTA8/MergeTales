@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using MergeTales.Core.Chains;
 using MergeTales.Core.Commands;
+using MergeTales.Core.Economy;
 using MergeTales.Core.Events;
 using MergeTales.Core.Random;
 using MergeTales.Core.Replay;
@@ -80,6 +81,9 @@ namespace MergeTales.Core
             Events = events ?? new EventBus();
             State.Random = Random.State;
             _drop = Bind(new DropCommandExecutor(), new DropCommandCodec());
+            var economy = new EconomyService(Content);
+            Bind(new GrantRewardsCommandExecutor(economy), new GrantRewardsCommandCodec());
+            Bind(new SpendCurrencyCommandExecutor(economy), new SpendCurrencyCommandCodec());
         }
 
         /// <summary>Validates and applies a <see cref="DropCommand"/> (move, merge, or swap).</summary>

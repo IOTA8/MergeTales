@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Core wallet and rewards (`CurrencyDefinition`, `Wallet`, `Reward`, `RewardKind`, `GrantRewardsCommand`, `SpendCurrencyCommand`, `CurrencyChangedEvent`) with clamped balances, atomic grants, sorted snapshots and `NotEnoughCurrency`. Adds `ContentDatabase.Currencies` and `GameState.Wallet`.
 - Core deterministic replay (`IReplayRecorder`, `ReplayRecorder`, `ReplayLog`, `ReplayPlayer`, `ReplayResult`, `StateHasher`, `ICommandCodec<T>`) that records seed, clock and commands and verifies state hashes, outcomes and event order. `GameState` gains `Random`, `CommandCounter`, `LastSeenUnixSeconds` and `Clone()`.
 - Core `DropCommand` resolution (move, merge, max-tier swap per D3, locked/webbed rejections per D8) with adjacent unlock on merge.
 - Core command/session skeleton (`ICommand`, `CommandResult`, `EventBus`, `GameSession`) with zero-alloc event publish after warm-up.

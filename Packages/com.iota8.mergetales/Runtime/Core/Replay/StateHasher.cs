@@ -33,6 +33,13 @@ namespace MergeTales.Core.Replay
             sb.Append(state.Random.State.ToString(CultureInfo.InvariantCulture)).Append(';');
             sb.Append(state.Random.Increment.ToString(CultureInfo.InvariantCulture)).Append(';');
             WriteBoard(sb, state.Board);
+            sb.Append("wallet=");
+            foreach (KeyValuePair<string, long> balance in state.Wallet.Snapshot())
+            {
+                Str(sb, balance.Key);
+                Num(sb, balance.Value);
+            }
+
             return Fnv1a(sb.ToString());
         }
 
