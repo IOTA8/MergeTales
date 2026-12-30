@@ -26,6 +26,7 @@
     <Compile Include="..\..\..\Packages\com.iota8.mergetales\Tests\EditMode\TestSupport\**\*.cs" Link="TestSupport\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\..\..\Packages\com.iota8.mergetales\Tests\EditMode\Core\TestSessionsTests.cs" Link="Core\TestSessionsTests.cs" />
     <Compile Include="..\..\..\Packages\com.iota8.mergetales\Tests\EditMode\Core\DropResolutionTests.cs" Link="Core\DropResolutionTests.cs" />
+    <Compile Include="..\..\..\Packages\com.iota8.mergetales\Tests\EditMode\Core\Pcg32RandomTests.cs" Link="Core\Pcg32RandomTests.cs" />
   </ItemGroup>
 
 </Project>
