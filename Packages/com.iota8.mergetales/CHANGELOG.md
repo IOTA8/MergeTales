@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Core generators (`GeneratorDefinition`, `GeneratorService`, `TapGeneratorCommand`) with weighted drop tables, charges/recharge via `IClock`, nearest, row-major or random open-cell spawn (skips locked; D8), and `ItemSpawnedEvent` / energy spend on success only. `GeneratorKind.Auto` is reserved for a later release and is rejected by `ContentDatabase` until then.
 - Core energy (`EnergyConfig`, `EnergyState`, `EnergyService`, `SpendEnergyCommand`) with integer-only regen via `IClock`, offline remainder, backward-clock safety, and `GameSession.Tick` integration.
 - Core `DropCommand` resolution (move, merge, max-tier swap per D3, locked/webbed rejections per D8) with adjacent unlock on merge.
 - Core command/session skeleton (`ICommand`, `CommandResult`, `EventBus`, `GameSession`) with zero-alloc event publish after warm-up.
