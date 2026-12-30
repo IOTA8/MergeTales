@@ -3,6 +3,7 @@ using MergeTales.Core.Chains;
 using MergeTales.Core.Commands;
 using MergeTales.Core.Events;
 using MergeTales.Core.Random;
+using MergeTales.Core.Replay;
 using MergeTales.Core.Time;
 
 namespace MergeTales.Core
@@ -13,8 +14,11 @@ namespace MergeTales.Core
     public sealed class GameSession
     {
         private readonly DropCommandExecutor _dropExecutor;
+        private readonly DropCommandCodec _dropCodec;
         private bool _executing;
         private bool _isDirty;
+        private IReplayRecorder _replayRecorder;
+        private long _replayStartUnixSeconds;
 
         /// <summary>Mutable runtime state.</summary>
         public GameState State { get; }
@@ -41,6 +45,27 @@ namespace MergeTales.Core
         public bool IsDirty => _isDirty;
 
         /// <summary>
+        /// Optional recorder for successful commands (spec 6.12). When set, time offsets are
+        /// relative to the clock value at assignment (or the bound <see cref="ReplayLog.StartUnixSeconds"/>).
+        /// </summary>
+        public IReplayRecorder ReplayRecorder
+        {
+            get => _replayRecorder;
+            set
+            {
+                _replayRecorder = value;
+                if (value is ReplayRecorder concrete)
+                {
+                    _replayStartUnixSeconds = concrete.Log.StartUnixSeconds;
+                }
+                else
+                {
+                    _replayStartUnixSeconds = Clock.UtcNowUnixSeconds;
+                }
+            }
+        }
+
+        /// <summary>
         /// Creates a session.
         /// </summary>
         /// <param name="content">Content database.</param>
@@ -64,6 +89,9 @@ namespace MergeTales.Core
             Config = config ?? SessionConfig.Default;
             Events = events ?? new EventBus();
             _dropExecutor = new DropCommandExecutor();
+            _dropCodec = new DropCommandCodec();
+            State.Random = Random.State;
+            State.LastSeenUnixSeconds = Clock.UtcNowUnixSeconds;
         }
 
         /// <summary>Validates and applies a <see cref="DropCommand"/> (move, merge, or swap).</summary>
@@ -75,7 +103,21 @@ namespace MergeTales.Core
             try
             {
                 Tick();
-                return _dropExecutor.Execute(this, in command);
+                uint? preHash = null;
+                if (_replayRecorder != null)
+                {
+                    SyncRandomIntoState();
+                    preHash = StateHasher.Hash(State);
+                }
+
+                DropCommand captured = command;
+                CommandResult result = _dropExecutor.Execute(this, in command);
+                if (result.Succeeded)
+                {
+                    OnCommandSucceeded("drop", writer => _dropCodec.WriteArgs(in captured, writer), preHash);
+                }
+
+                return result;
             }
             finally
             {
@@ -116,11 +158,11 @@ namespace MergeTales.Core
 
         /// <summary>
         /// Applies time-based updates (energy regen, generator recharge, bubble expiry).
-        /// No-op until those services exist.
+        /// No-op until those services exist; still advances <see cref="GameState.LastSeenUnixSeconds"/>.
         /// </summary>
         public void Tick()
         {
-            _ = Clock.UtcNowUnixSeconds;
+            State.LastSeenUnixSeconds = Clock.UtcNowUnixSeconds;
         }
 
         /// <summary>Clears the dirty flag after a successful save.</summary>
@@ -133,6 +175,33 @@ namespace MergeTales.Core
         internal void MarkDirty()
         {
             _isDirty = true;
+        }
+
+        private void OnCommandSucceeded(
+            string commandName,
+            Action<IReplayArgWriter> writeArgs,
+            uint? preStateHash)
+        {
+            SyncRandomIntoState();
+            State.CommandCounter++;
+
+            if (_replayRecorder == null)
+            {
+                return;
+            }
+
+            long offset = Clock.UtcNowUnixSeconds - _replayStartUnixSeconds;
+            if (offset < 0)
+            {
+                offset = 0;
+            }
+
+            _replayRecorder.Record(commandName, offset, writeArgs, preStateHash);
+        }
+
+        private void SyncRandomIntoState()
+        {
+            State.Random = Random.State;
         }
 
         private void BeginExecute()
