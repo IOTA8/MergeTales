@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Shared EditMode/headless `TestSessions` fixtures under `Tests/EditMode/TestSupport/`, with `InternalsVisibleTo` for `MergeTales.Core.Headless.Tests`.
+- Spec 6.4 drop-table EditMode/headless coverage with `SessionSnapshot` / `EventProbe` rejection invariants (board, instance ids, PRNG, events unchanged on reject).
 - Core `DropCommand` resolution (move, merge, max-tier swap per D3, locked/webbed rejections per D8) with adjacent unlock on merge.
 - Core command/session skeleton (`ICommand`, `CommandResult`, `EventBus`, `GameSession`) with zero-alloc event publish after warm-up.
 - Core clock and PRNG (`IClock`, `ManualClock`, `SystemClock`, `IRandom`, `Pcg32Random`) with savable state and pinned output vectors.
