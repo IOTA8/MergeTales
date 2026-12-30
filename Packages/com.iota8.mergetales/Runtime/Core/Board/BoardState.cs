@@ -367,6 +367,37 @@ namespace MergeTales.Core.Board
             return c.X >= 0 && c.Y >= 0 && c.X < Width && c.Y < Height;
         }
 
+        /// <summary>Deep-copies cells, items, coordinates and the next instance id.</summary>
+        /// <returns>Independent board clone.</returns>
+        public BoardState Clone()
+        {
+            var clone = new BoardState(Width, Height, _nextInstanceId);
+            for (int i = 0; i < _cells.Length; i++)
+            {
+                clone._cells[i] = _cells[i];
+            }
+
+            foreach (KeyValuePair<int, ItemInstance> pair in _items)
+            {
+                ItemInstance src = pair.Value;
+                var copy = new ItemInstance(
+                    src.InstanceId,
+                    src.ItemId,
+                    src.Flags,
+                    src.Location,
+                    src.ExpiresAtUnixSeconds,
+                    src.BoxLayers);
+                clone._items.Add(copy.InstanceId, copy);
+            }
+
+            foreach (KeyValuePair<int, CellCoord> pair in _itemCoords)
+            {
+                clone._itemCoords.Add(pair.Key, pair.Value);
+            }
+
+            return clone;
+        }
+
         private bool IsEmptyPlayable(CellCoord c)
         {
             Cell cell = _cells[c.ToIndex(Width)];

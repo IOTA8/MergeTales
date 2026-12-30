@@ -10,6 +10,11 @@
     <RootNamespace>MergeTales.Tests.Headless</RootNamespace>
   </PropertyGroup>
 
+  <!-- EditMode Core tests that also run headless. -->
+  <ItemGroup>
+    <Compile Include="..\..\..\Packages\com.iota8.mergetales\Tests\EditMode\Core\DeterminismReplayTests.cs" Link="Core\DeterminismReplayTests.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
     <PackageReference Include="NUnit" Version="3.14.0" />

@@ -5,7 +5,7 @@ using MergeTales.Core.Events;
 namespace MergeTales.Core.Commands
 {
     /// <summary>Applies <see cref="DropCommand"/> move / merge / swap rules (spec 6.4, D3, D8).</summary>
-    internal sealed class DropCommandExecutor
+    internal sealed class DropCommandExecutor : ICommandExecutor<DropCommand>
     {
         private readonly IMergeRule _mergeRule;
 
