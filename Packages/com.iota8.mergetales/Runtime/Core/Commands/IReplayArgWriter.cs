@@ -5,12 +5,17 @@ namespace MergeTales.Core.Commands
     /// <summary>Writes named command arguments into a replay entry.</summary>
     public interface IReplayArgWriter
     {
-        /// <summary>Writes a 32-bit integer argument.</summary>
+        /// <summary>Writes an integer argument.</summary>
         /// <param name="key">Stable argument name.</param>
         /// <param name="value">Value.</param>
-        void WriteInt(string key, int value);
+        void WriteInt(string key, long value);
 
-        /// <summary>Writes a cell coordinate as <c>key.x</c> / <c>key.y</c>.</summary>
+        /// <summary>Writes a string argument.</summary>
+        /// <param name="key">Stable argument name.</param>
+        /// <param name="value">Value; null is stored as empty.</param>
+        void WriteString(string key, string value);
+
+        /// <summary>Writes a cell coordinate argument.</summary>
         /// <param name="key">Stable argument name.</param>
         /// <param name="cell">Cell coordinate.</param>
         void WriteCell(string key, CellCoord cell);

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Core deterministic replay recording (`IReplayRecorder`, `ReplayLog`, `ReplayRecorder`, `ReplayPlayer`, `StateHasher`, `DropCommandCodec`) with seed/clock inputs, FNV-1a state hashing, and record→replay EditMode coverage.
+- Core deterministic replay (`IReplayRecorder`, `ReplayRecorder`, `ReplayLog`, `ReplayPlayer`, `ReplayResult`, `StateHasher`, `ICommandCodec<T>`) that records seed, clock and commands and verifies state hashes, outcomes and event order. `GameState` gains `Random`, `CommandCounter`, `LastSeenUnixSeconds` and `Clone()`.
 - Core `DropCommand` resolution (move, merge, max-tier swap per D3, locked/webbed rejections per D8) with adjacent unlock on merge.
 - Core command/session skeleton (`ICommand`, `CommandResult`, `EventBus`, `GameSession`) with zero-alloc event publish after warm-up.
 - Core clock and PRNG (`IClock`, `ManualClock`, `SystemClock`, `IRandom`, `Pcg32Random`) with savable state and pinned output vectors.

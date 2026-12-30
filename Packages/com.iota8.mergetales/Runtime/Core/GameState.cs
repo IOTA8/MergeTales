@@ -12,13 +12,13 @@ namespace MergeTales.Core
         /// <summary>Board cells and live item instances.</summary>
         public BoardState Board { get; }
 
-        /// <summary>PCG32 state snapshot (kept in sync with the session <see cref="IRandom"/>).</summary>
+        /// <summary>PRNG state, mirrored from the session <see cref="IRandom"/> after every command.</summary>
         public RandomState Random { get; internal set; }
 
         /// <summary>Next instance id that will be allocated (forwarded from the board).</summary>
         public int NextInstanceId => Board.NextInstanceId;
 
-        /// <summary>Last wall-clock Unix seconds observed by <see cref="GameSession.Tick"/>.</summary>
+        /// <summary>Session clock time (Unix seconds) of the last successful command.</summary>
         public long LastSeenUnixSeconds { get; internal set; }
 
         /// <summary>Increments once per successful command.</summary>

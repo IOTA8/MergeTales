@@ -1,8 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using MergeTales.Core.Board;
-using MergeTales.Core.Random;
 
 namespace MergeTales.Core.Replay
 {
@@ -12,88 +12,82 @@ namespace MergeTales.Core.Replay
         private const uint OffsetBasis = 2166136261u;
         private const uint Prime = 16777619u;
 
-        /// <summary>Hashes the given state with a deterministic, order-independent serialization.</summary>
+        /// <summary>Hashes the given state. Unordered collections are sorted first.</summary>
         /// <param name="state">State to hash.</param>
         /// <returns>FNV-1a 32-bit hash.</returns>
         public static uint Hash(GameState state)
         {
             if (state == null)
             {
-                throw new System.ArgumentNullException(nameof(state));
+                throw new ArgumentNullException(nameof(state));
             }
 
             var sb = new StringBuilder(512);
-            Append(sb, "cmd=");
-            Append(sb, state.CommandCounter.ToString(CultureInfo.InvariantCulture));
-            Append(sb, ";next=");
-            Append(sb, state.NextInstanceId.ToString(CultureInfo.InvariantCulture));
-            Append(sb, ";seen=");
-            Append(sb, state.LastSeenUnixSeconds.ToString(CultureInfo.InvariantCulture));
-            Append(sb, ";rng=");
-            RandomState rng = state.Random;
-            Append(sb, rng.State.ToString(CultureInfo.InvariantCulture));
-            Append(sb, ",");
-            Append(sb, rng.Increment.ToString(CultureInfo.InvariantCulture));
-
-            BoardState board = state.Board;
-            Append(sb, ";board=");
-            Append(sb, board.Width.ToString(CultureInfo.InvariantCulture));
-            Append(sb, "x");
-            Append(sb, board.Height.ToString(CultureInfo.InvariantCulture));
-            Append(sb, ";cells=");
-
-            for (int y = 0; y < board.Height; y++)
-            {
-                for (int x = 0; x < board.Width; x++)
-                {
-                    Cell cell = board.GetCell(new CellCoord(x, y));
-                    Append(sb, ((int)cell.Lock).ToString(CultureInfo.InvariantCulture));
-                    Append(sb, ":");
-                    Append(sb, cell.ItemInstanceId.ToString(CultureInfo.InvariantCulture));
-                    Append(sb, ";");
-                }
-            }
-
-            Append(sb, "items=");
-            var ids = new List<int>();
-            foreach (ItemInstance item in board.AllInstances)
-            {
-                ids.Add(item.InstanceId);
-            }
-
-            ids.Sort();
-            for (int i = 0; i < ids.Count; i++)
-            {
-                ItemInstance item = board.GetItem(ids[i]);
-                Append(sb, item.InstanceId.ToString(CultureInfo.InvariantCulture));
-                Append(sb, ":");
-                Append(sb, item.ItemId);
-                Append(sb, ":");
-                Append(sb, ((byte)item.Flags).ToString(CultureInfo.InvariantCulture));
-                Append(sb, ":");
-                Append(sb, ((byte)item.Location).ToString(CultureInfo.InvariantCulture));
-                Append(sb, ":");
-                Append(sb, item.ExpiresAtUnixSeconds.ToString(CultureInfo.InvariantCulture));
-                Append(sb, ":");
-                Append(sb, item.BoxLayers.ToString(CultureInfo.InvariantCulture));
-                Append(sb, ";");
-            }
-
+            sb.Append("cmd=");
+            Num(sb, state.CommandCounter);
+            sb.Append("next=");
+            Num(sb, state.NextInstanceId);
+            sb.Append("seen=");
+            Num(sb, state.LastSeenUnixSeconds);
+            sb.Append("rng=");
+            sb.Append(state.Random.State.ToString(CultureInfo.InvariantCulture)).Append(';');
+            sb.Append(state.Random.Increment.ToString(CultureInfo.InvariantCulture)).Append(';');
+            WriteBoard(sb, state.Board);
             return Fnv1a(sb.ToString());
         }
 
-        private static void Append(StringBuilder sb, string value)
+        /// <summary>Formats a hash as eight lowercase hex digits.</summary>
+        /// <param name="hash">Hash value.</param>
+        /// <returns>Hex string.</returns>
+        public static string ToHex(uint hash) => hash.ToString("x8", CultureInfo.InvariantCulture);
+
+        private static void WriteBoard(StringBuilder sb, BoardState board)
         {
-            sb.Append(value);
+            sb.Append("board=");
+            Num(sb, board.Width);
+            Num(sb, board.Height);
+            for (int i = 0; i < board.CellCount; i++)
+            {
+                Cell cell = board.GetCell(CellCoord.FromIndex(i, board.Width));
+                Num(sb, (int)cell.Lock);
+                Num(sb, cell.ItemInstanceId);
+            }
+
+            var items = new List<ItemInstance>(board.AllInstances);
+            items.Sort((a, b) => a.InstanceId.CompareTo(b.InstanceId));
+            sb.Append("items=");
+            for (int i = 0; i < items.Count; i++)
+            {
+                ItemInstance item = items[i];
+                Num(sb, item.InstanceId);
+                Str(sb, item.ItemId);
+                Num(sb, (int)item.Flags);
+                Num(sb, (int)item.Location);
+                Num(sb, item.ExpiresAtUnixSeconds);
+                Num(sb, item.BoxLayers);
+            }
+        }
+
+        private static void Num(StringBuilder sb, long value)
+        {
+            sb.Append(value.ToString(CultureInfo.InvariantCulture)).Append(';');
+        }
+
+        // Length prefix keeps arbitrary strings unambiguous.
+        private static void Str(StringBuilder sb, string value)
+        {
+            value = value ?? string.Empty;
+            Num(sb, value.Length);
+            sb.Append(value).Append(';');
         }
 
         private static uint Fnv1a(string text)
         {
+            byte[] bytes = Encoding.UTF8.GetBytes(text);
             uint hash = OffsetBasis;
-            for (int i = 0; i < text.Length; i++)
+            for (int i = 0; i < bytes.Length; i++)
             {
-                hash ^= text[i];
-                hash *= Prime;
+                hash = unchecked((hash ^ bytes[i]) * Prime);
             }
 
             return hash;

@@ -1,20 +1,16 @@
-using System;
-using MergeTales.Core.Commands;
+using MergeTales.Core.Replay;
 
 namespace MergeTales.Core
 {
-    /// <summary>Receives executed commands (and optional pre-state hashes) for replay logs.</summary>
+    /// <summary>Receives every handled command executed by a <see cref="GameSession"/>, for replay logs.</summary>
     public interface IReplayRecorder
     {
-        /// <summary>Records one executed command with clock offset from session start.</summary>
-        /// <param name="commandName">Stable command name (e.g. <c>drop</c>).</param>
-        /// <param name="timeOffsetSeconds">Seconds since replay start on the session clock.</param>
-        /// <param name="writeArgs">Writes typed command arguments; may be null when none.</param>
-        /// <param name="preStateHash">Optional FNV-1a hash of state before the command.</param>
-        void Record(
-            string commandName,
-            long timeOffsetSeconds,
-            Action<IReplayArgWriter> writeArgs,
-            uint? preStateHash = null);
+        /// <summary>Session clock time (Unix seconds) that command offsets are measured from.</summary>
+        long StartUnixSeconds { get; }
+
+        /// <summary>Records one executed command.</summary>
+        /// <param name="entry">Command, clock offset, outcome, pre-state hash and emitted events.</param>
+        /// <param name="postStateHash">FNV-1a hash of the state after the command.</param>
+        void Record(ReplayCommandEntry entry, uint postStateHash);
     }
 }

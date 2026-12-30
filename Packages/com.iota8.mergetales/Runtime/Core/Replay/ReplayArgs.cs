@@ -5,68 +5,102 @@ using MergeTales.Core.Commands;
 
 namespace MergeTales.Core.Replay
 {
-    /// <summary>Mutable named-argument bag used while recording or playing a command.</summary>
+    /// <summary>Named command arguments of one replay entry, kept in write order.</summary>
     public sealed class ReplayArgs : IReplayArgWriter, IReplayArgReader
     {
-        private readonly Dictionary<string, int> _ints = new Dictionary<string, int>();
+        private readonly List<ReplayArg> _args = new List<ReplayArg>(4);
+        private bool _frozen;
+
+        /// <summary>Arguments in the order the codec wrote them.</summary>
+        public IReadOnlyList<ReplayArg> All => _args;
 
         /// <inheritdoc />
-        public void WriteInt(string key, int value)
+        public void WriteInt(string key, long value)
         {
-            if (key == null)
-            {
-                throw new ArgumentNullException(nameof(key));
-            }
+            Add(new ReplayArg(key, ReplayArgKind.Integer, value, null, default));
+        }
 
-            _ints[key] = value;
+        /// <inheritdoc />
+        public void WriteString(string key, string value)
+        {
+            Add(new ReplayArg(key, ReplayArgKind.String, 0, value, default));
         }
 
         /// <inheritdoc />
         public void WriteCell(string key, CellCoord cell)
         {
-            if (key == null)
-            {
-                throw new ArgumentNullException(nameof(key));
-            }
-
-            _ints[key + ".x"] = cell.X;
-            _ints[key + ".y"] = cell.Y;
+            Add(new ReplayArg(key, ReplayArgKind.Cell, 0, null, cell));
         }
 
         /// <inheritdoc />
         public int ReadInt(string key)
         {
-            if (key == null)
+            long value = ReadLong(key);
+            if (value < int.MinValue || value > int.MaxValue)
             {
-                throw new ArgumentNullException(nameof(key));
+                throw new FormatException($"Replay arg '{key}' does not fit in 32 bits.");
             }
 
-            if (!_ints.TryGetValue(key, out int value))
-            {
-                throw new KeyNotFoundException($"Replay arg '{key}' is missing.");
-            }
-
-            return value;
+            return (int)value;
         }
 
         /// <inheritdoc />
-        public CellCoord ReadCell(string key)
+        public long ReadLong(string key) => Find(key, ReplayArgKind.Integer).Integer;
+
+        /// <inheritdoc />
+        public string ReadString(string key) => Find(key, ReplayArgKind.String).Text;
+
+        /// <inheritdoc />
+        public CellCoord ReadCell(string key) => Find(key, ReplayArgKind.Cell).Cell;
+
+        /// <summary>Prevents further writes once the arguments belong to an entry.</summary>
+        internal void Freeze()
         {
-            return new CellCoord(ReadInt(key + ".x"), ReadInt(key + ".y"));
+            _frozen = true;
         }
 
-        /// <summary>Copies stored ints into a new dictionary sorted by key for hashing/diagnostics.</summary>
-        /// <returns>Sorted snapshot.</returns>
-        public IReadOnlyList<KeyValuePair<string, int>> SnapshotSorted()
+        private void Add(ReplayArg arg)
         {
-            var list = new List<KeyValuePair<string, int>>(_ints.Count);
-            foreach (KeyValuePair<string, int> pair in _ints)
+            if (arg.Key == null)
             {
-                list.Add(pair);
+                throw new ArgumentNullException("key");
             }
 
-            list.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
-            return list;
+            if (_frozen)
+            {
+                throw new InvalidOperationException("Replay args are read-only once recorded.");
+            }
+
+            if (IndexOf(arg.Key) >= 0)
+            {
+                throw new ArgumentException($"Duplicate replay arg '{arg.Key}'.", "key");
+            }
+
+            _args.Add(arg);
+        }
+
+        private ReplayArg Find(string key, ReplayArgKind kind)
+        {
+            int index = IndexOf(key);
+            if (index < 0 || _args[index].Kind != kind)
+            {
+                throw new FormatException($"Replay arg '{key}' is missing or has the wrong type.");
+            }
+
+            return _args[index];
+        }
+
+        private int IndexOf(string key)
+        {
+            for (int i = 0; i < _args.Count; i++)
+            {
+                if (string.Equals(_args[i].Key, key, StringComparison.Ordinal))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
     }
 }
