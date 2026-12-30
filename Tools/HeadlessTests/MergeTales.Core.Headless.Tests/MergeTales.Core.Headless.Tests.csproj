@@ -13,6 +13,7 @@
   <!-- EditMode Core tests that also run headless. -->
   <ItemGroup>
     <Compile Include="..\..\..\Packages\com.iota8.mergetales\Tests\EditMode\Core\DeterminismReplayTests.cs" Link="Core\DeterminismReplayTests.cs" />
+    <Compile Include="..\..\..\Packages\com.iota8.mergetales\Tests\EditMode\Core\Economy\WalletRewardsTests.cs" Link="Core\WalletRewardsTests.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,17 +1,19 @@
 using System;
 using System.Collections.Generic;
 using MergeTales.Core.Board;
+using MergeTales.Core.Economy;
 
 namespace MergeTales.Core.Chains
 {
     /// <summary>
-    /// Immutable content catalogue: items and merge chains keyed by stable string ids.
+    /// Immutable content catalogue: items, merge chains and currencies keyed by stable string ids.
     /// Built once at load; rejects duplicate and invalid ids.
     /// </summary>
     public sealed class ContentDatabase
     {
         private readonly Dictionary<string, ItemDefinition> _items;
         private readonly Dictionary<string, MergeChain> _chains;
+        private readonly Dictionary<string, CurrencyDefinition> _currencies;
 
         /// <summary>All item definitions keyed by stable id.</summary>
         public IReadOnlyDictionary<string, ItemDefinition> Items => _items;
@@ -19,15 +21,22 @@ namespace MergeTales.Core.Chains
         /// <summary>All merge chains keyed by stable id.</summary>
         public IReadOnlyDictionary<string, MergeChain> Chains => _chains;
 
+        /// <summary>All currency definitions keyed by stable id.</summary>
+        public IReadOnlyDictionary<string, CurrencyDefinition> Currencies => _currencies;
+
         /// <summary>
         /// Builds a content database from the given definitions.
         /// Applies <see cref="ItemFlags.MaxTier"/> to the last tier of each chain.
         /// </summary>
         /// <param name="items">Item definitions (may omit MaxTier; it is computed).</param>
         /// <param name="chains">Merge chains referencing those items.</param>
-        /// <exception cref="ArgumentNullException">When either argument is null.</exception>
+        /// <param name="currencies">Optional currency definitions; empty when null.</param>
+        /// <exception cref="ArgumentNullException">When items or chains is null.</exception>
         /// <exception cref="ArgumentException">When ids are invalid, duplicated, or chains reference missing items.</exception>
-        public ContentDatabase(IReadOnlyList<ItemDefinition> items, IReadOnlyList<MergeChain> chains)
+        public ContentDatabase(
+            IReadOnlyList<ItemDefinition> items,
+            IReadOnlyList<MergeChain> chains,
+            IReadOnlyList<CurrencyDefinition> currencies = null)
         {
             if (items == null)
             {
@@ -41,6 +50,8 @@ namespace MergeTales.Core.Chains
 
             _items = new Dictionary<string, ItemDefinition>(items.Count);
             _chains = new Dictionary<string, MergeChain>(chains.Count);
+            _currencies = new Dictionary<string, CurrencyDefinition>(
+                currencies != null ? currencies.Count : 0);
 
             for (int i = 0; i < items.Count; i++)
             {
@@ -109,6 +120,43 @@ namespace MergeTales.Core.Chains
                     _items[maxTierId] = maxItem.WithFlags(ItemFlags.MaxTier);
                 }
             }
+
+            if (currencies != null)
+            {
+                for (int i = 0; i < currencies.Count; i++)
+                {
+                    CurrencyDefinition currency = currencies[i];
+                    if (currency == null)
+                    {
+                        throw new ArgumentException($"Currency at index {i} is null.", nameof(currencies));
+                    }
+
+                    ValidateId(currency.Id, "currency", nameof(currencies));
+                    if (_currencies.ContainsKey(currency.Id))
+                    {
+                        throw new ArgumentException(
+                            $"Duplicate currency id '{currency.Id}'.",
+                            nameof(currencies));
+                    }
+
+                    _currencies.Add(currency.Id, currency);
+                }
+            }
+        }
+
+        /// <summary>Looks up a currency by stable id.</summary>
+        /// <param name="id">Currency id.</param>
+        /// <param name="currency">Receives the definition when found.</param>
+        /// <returns>True when the currency exists.</returns>
+        public bool TryGetCurrency(string id, out CurrencyDefinition currency)
+        {
+            if (id == null)
+            {
+                currency = null;
+                return false;
+            }
+
+            return _currencies.TryGetValue(id, out currency);
         }
 
         /// <summary>Looks up an item by stable id.</summary>

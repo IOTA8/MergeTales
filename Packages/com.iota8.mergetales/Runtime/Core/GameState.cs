@@ -1,16 +1,20 @@
 using MergeTales.Core.Board;
+using MergeTales.Core.Economy;
 using MergeTales.Core.Random;
 
 namespace MergeTales.Core
 {
     /// <summary>
-    /// Mutable runtime state for a session (saved). Board plus replay/save counters;
-    /// energy, wallet, orders and other slices land in later PRs.
+    /// Mutable runtime state for a session (saved). Board, wallet and replay/save counters;
+    /// energy, orders and other slices land in later PRs.
     /// </summary>
     public sealed class GameState
     {
         /// <summary>Board cells and live item instances.</summary>
         public BoardState Board { get; }
+
+        /// <summary>Currency balances.</summary>
+        public Wallet Wallet { get; }
 
         /// <summary>PRNG state, mirrored from the session <see cref="IRandom"/> after every command.</summary>
         public RandomState Random { get; internal set; }
@@ -31,16 +35,19 @@ namespace MergeTales.Core
         /// <param name="random">Optional initial PRNG snapshot.</param>
         /// <param name="lastSeenUnixSeconds">Initial last-seen clock value.</param>
         /// <param name="commandCounter">Initial successful-command count.</param>
+        /// <param name="wallet">Optional wallet; an empty one is created when null.</param>
         public GameState(
             BoardState board,
             RandomState random = default,
             long lastSeenUnixSeconds = 0,
-            long commandCounter = 0)
+            long commandCounter = 0,
+            Wallet wallet = null)
         {
             Board = board ?? throw new System.ArgumentNullException(nameof(board));
             Random = random;
             LastSeenUnixSeconds = lastSeenUnixSeconds;
             CommandCounter = commandCounter;
+            Wallet = wallet ?? new Wallet();
         }
 
         /// <summary>Creates a new empty board game state.</summary>
@@ -52,7 +59,7 @@ namespace MergeTales.Core
             return new GameState(new BoardState(width, height));
         }
 
-        /// <summary>Deep-copies board and counters for undo snapshots and replay setup.</summary>
+        /// <summary>Deep-copies board, wallet and counters for undo snapshots and replay setup.</summary>
         /// <returns>Independent clone.</returns>
         public GameState Clone()
         {
@@ -60,7 +67,8 @@ namespace MergeTales.Core
                 Board.Clone(),
                 Random,
                 LastSeenUnixSeconds,
-                CommandCounter);
+                CommandCounter,
+                Wallet.Clone());
         }
     }
 }

@@ -46,6 +46,9 @@ namespace MergeTales.Core.Commands
         TutorialBlocked,
 
         /// <summary>Referenced content id is unknown.</summary>
-        UnknownContent
+        UnknownContent,
+
+        /// <summary>Amount is zero, negative or otherwise out of range.</summary>
+        InvalidAmount
     }
 }
