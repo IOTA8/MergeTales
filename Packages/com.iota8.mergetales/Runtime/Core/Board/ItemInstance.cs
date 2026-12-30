@@ -1,3 +1,5 @@
+using MergeTales.Core.Generators;
+
 namespace MergeTales.Core.Board
 {
     /// <summary>One live item on the board or in inventory (saved).</summary>
@@ -15,6 +17,9 @@ namespace MergeTales.Core.Board
         /// <summary>Unix expiry for bubbles; 0 means none.</summary>
         public long ExpiresAtUnixSeconds { get; internal set; }
 
+        /// <summary>Per-instance generator charges / recharge; null when not a generator.</summary>
+        public GeneratorInstanceState Generator { get; internal set; }
+
         /// <summary>Board or inventory location.</summary>
         public ItemLocation Location { get; internal set; }
 
@@ -31,13 +36,15 @@ namespace MergeTales.Core.Board
         /// <param name="location">Initial location.</param>
         /// <param name="expiresAtUnixSeconds">Bubble expiry; 0 for none.</param>
         /// <param name="boxLayers">Initial box layers.</param>
+        /// <param name="generator">Optional generator instance state.</param>
         public ItemInstance(
             int instanceId,
             string itemId,
             ItemInstanceFlags flags = ItemInstanceFlags.None,
             ItemLocation location = ItemLocation.Board,
             long expiresAtUnixSeconds = 0,
-            byte boxLayers = 0)
+            byte boxLayers = 0,
+            GeneratorInstanceState generator = null)
         {
             InstanceId = instanceId;
             ItemId = itemId;
@@ -45,6 +52,7 @@ namespace MergeTales.Core.Board
             Location = location;
             ExpiresAtUnixSeconds = expiresAtUnixSeconds;
             BoxLayers = boxLayers;
+            Generator = generator;
         }
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MergeTales.Core.Generators;
 
 namespace MergeTales.Core.Board
 {
@@ -147,21 +148,30 @@ namespace MergeTales.Core.Board
             }
         }
 
-        /// <summary>Counts empty cells that are not <see cref="CellLock.Blocked"/>.</summary>
-        /// <returns>Number of empty, non-blocked cells.</returns>
+        /// <summary>Counts empty <see cref="CellLock.Open"/> cells (spawn-eligible; D8).</summary>
+        /// <returns>Number of empty open cells.</returns>
         public int CountEmptyCells()
         {
             int count = 0;
             for (int i = 0; i < _cells.Length; i++)
             {
                 Cell cell = _cells[i];
-                if (cell.IsEmpty && cell.Lock != CellLock.Blocked)
+                if (cell.IsEmpty && cell.Lock == CellLock.Open)
                 {
                     count++;
                 }
             }
 
             return count;
+        }
+
+        /// <summary>Looks up the board coordinate of a live instance.</summary>
+        /// <param name="instanceId">Instance id.</param>
+        /// <param name="coord">Receives the coordinate when found.</param>
+        /// <returns>True when the instance is on this board.</returns>
+        public bool TryGetCoord(int instanceId, out CellCoord coord)
+        {
+            return _itemCoords.TryGetValue(instanceId, out coord);
         }
 
         /// <summary>
@@ -247,8 +257,13 @@ namespace MergeTales.Core.Board
         /// <param name="itemId">Stable content id.</param>
         /// <param name="c">Target cell.</param>
         /// <param name="flags">Initial instance flags.</param>
+        /// <param name="generator">Optional generator state for generator items.</param>
         /// <returns>Allocated instance id.</returns>
-        internal int PlaceNewItem(string itemId, CellCoord c, ItemInstanceFlags flags)
+        internal int PlaceNewItem(
+            string itemId,
+            CellCoord c,
+            ItemInstanceFlags flags,
+            GeneratorInstanceState generator = null)
         {
             if (itemId == null)
             {
@@ -265,7 +280,14 @@ namespace MergeTales.Core.Board
             int instanceId = _nextInstanceId;
             _nextInstanceId++;
 
-            var item = new ItemInstance(instanceId, itemId, flags, ItemLocation.Board);
+            var item = new ItemInstance(
+                instanceId,
+                itemId,
+                flags,
+                ItemLocation.Board,
+                expiresAtUnixSeconds: 0,
+                boxLayers: 0,
+                generator: generator);
             _items.Add(instanceId, item);
             _itemCoords.Add(instanceId, c);
 
@@ -369,8 +391,9 @@ namespace MergeTales.Core.Board
 
         private bool IsEmptyPlayable(CellCoord c)
         {
+            // Locked / fogged / blocked cells are never spawn targets (D8 / spec 5.5).
             Cell cell = _cells[c.ToIndex(Width)];
-            return cell.IsEmpty && cell.Lock != CellLock.Blocked;
+            return cell.IsEmpty && cell.Lock == CellLock.Open;
         }
 
         private void EnsureInBounds(CellCoord c)

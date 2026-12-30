@@ -2,23 +2,28 @@ using System;
 using System.Collections.Generic;
 using MergeTales.Core.Board;
 using MergeTales.Core.Energy;
+using MergeTales.Core.Generators;
 
 namespace MergeTales.Core.Chains
 {
     /// <summary>
-    /// Immutable content catalogue: items and merge chains keyed by stable string ids.
+    /// Immutable content catalogue: items, merge chains, and generators keyed by stable string ids.
     /// Built once at load; rejects duplicate and invalid ids.
     /// </summary>
     public sealed class ContentDatabase
     {
         private readonly Dictionary<string, ItemDefinition> _items;
         private readonly Dictionary<string, MergeChain> _chains;
+        private readonly Dictionary<string, GeneratorDefinition> _generators;
 
         /// <summary>All item definitions keyed by stable id.</summary>
         public IReadOnlyDictionary<string, ItemDefinition> Items => _items;
 
         /// <summary>All merge chains keyed by stable id.</summary>
         public IReadOnlyDictionary<string, MergeChain> Chains => _chains;
+
+        /// <summary>All generator definitions keyed by stable id.</summary>
+        public IReadOnlyDictionary<string, GeneratorDefinition> Generators => _generators;
 
         /// <summary>Energy regeneration settings for this content pack.</summary>
         public EnergyConfig Energy { get; }
@@ -30,12 +35,14 @@ namespace MergeTales.Core.Chains
         /// <param name="items">Item definitions (may omit MaxTier; it is computed).</param>
         /// <param name="chains">Merge chains referencing those items.</param>
         /// <param name="energy">Optional energy config; defaults to <see cref="EnergyConfig.Default"/>.</param>
+        /// <param name="generators">Optional generator definitions.</param>
         /// <exception cref="ArgumentNullException">When items or chains is null.</exception>
-        /// <exception cref="ArgumentException">When ids are invalid, duplicated, or chains reference missing items.</exception>
+        /// <exception cref="ArgumentException">When ids are invalid, duplicated, or references are missing.</exception>
         public ContentDatabase(
             IReadOnlyList<ItemDefinition> items,
             IReadOnlyList<MergeChain> chains,
-            EnergyConfig energy = null)
+            EnergyConfig energy = null,
+            IReadOnlyList<GeneratorDefinition> generators = null)
         {
             if (items == null)
             {
@@ -50,6 +57,8 @@ namespace MergeTales.Core.Chains
             Energy = energy ?? EnergyConfig.Default;
             _items = new Dictionary<string, ItemDefinition>(items.Count);
             _chains = new Dictionary<string, MergeChain>(chains.Count);
+            _generators = new Dictionary<string, GeneratorDefinition>(
+                generators != null ? generators.Count : 0);
 
             for (int i = 0; i < items.Count; i++)
             {
@@ -118,6 +127,74 @@ namespace MergeTales.Core.Chains
                     _items[maxTierId] = maxItem.WithFlags(ItemFlags.MaxTier);
                 }
             }
+
+            if (generators != null)
+            {
+                for (int i = 0; i < generators.Count; i++)
+                {
+                    GeneratorDefinition gen = generators[i];
+                    if (gen == null)
+                    {
+                        throw new ArgumentException($"Generator at index {i} is null.", nameof(generators));
+                    }
+
+                    ValidateId(gen.Id, "generator", nameof(generators));
+                    if (_generators.ContainsKey(gen.Id))
+                    {
+                        throw new ArgumentException($"Duplicate generator id '{gen.Id}'.", nameof(generators));
+                    }
+
+                    if (gen.Drops == null || gen.Drops.Count == 0)
+                    {
+                        throw new ArgumentException(
+                            $"Generator '{gen.Id}' must have at least one drop entry.",
+                            nameof(generators));
+                    }
+
+                    for (int d = 0; d < gen.Drops.Count; d++)
+                    {
+                        DropTableEntry drop = gen.Drops[d];
+                        if (drop == null)
+                        {
+                            throw new ArgumentException(
+                                $"Generator '{gen.Id}' drop at index {d} is null.",
+                                nameof(generators));
+                        }
+
+                        if (drop.Weight <= 0)
+                        {
+                            throw new ArgumentException(
+                                $"Generator '{gen.Id}' drop '{drop.ItemId}' weight must be > 0.",
+                                nameof(generators));
+                        }
+
+                        ValidateId(drop.ItemId, "drop item", nameof(generators));
+                        if (!_items.ContainsKey(drop.ItemId))
+                        {
+                            throw new ArgumentException(
+                                $"Generator '{gen.Id}' references missing item '{drop.ItemId}'.",
+                                nameof(generators));
+                        }
+                    }
+
+                    _generators.Add(gen.Id, gen);
+                }
+            }
+
+            foreach (KeyValuePair<string, ItemDefinition> pair in _items)
+            {
+                ItemDefinition item = pair.Value;
+                bool isGenerator = (item.Flags & ItemFlags.Generator) != 0;
+                if (isGenerator)
+                {
+                    if (string.IsNullOrEmpty(item.GeneratorId) || !_generators.ContainsKey(item.GeneratorId))
+                    {
+                        throw new ArgumentException(
+                            $"Item '{item.Id}' is flagged generator but generator_id is missing or unknown.",
+                            nameof(items));
+                    }
+                }
+            }
         }
 
         /// <summary>Looks up an item by stable id.</summary>
@@ -148,6 +225,21 @@ namespace MergeTales.Core.Chains
             }
 
             return _chains.TryGetValue(id, out chain);
+        }
+
+        /// <summary>Looks up a generator definition by stable id.</summary>
+        /// <param name="id">Generator id.</param>
+        /// <param name="generator">Receives the definition when found.</param>
+        /// <returns>True when the generator exists.</returns>
+        public bool TryGetGenerator(string id, out GeneratorDefinition generator)
+        {
+            if (id == null)
+            {
+                generator = null;
+                return false;
+            }
+
+            return _generators.TryGetValue(id, out generator);
         }
 
         /// <summary>
