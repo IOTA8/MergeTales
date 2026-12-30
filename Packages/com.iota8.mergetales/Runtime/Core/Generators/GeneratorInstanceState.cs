@@ -8,7 +8,10 @@ namespace MergeTales.Core.Generators
         /// <summary>Charges left before recharge; ignored when the definition has unlimited charges.</summary>
         public int ChargesRemaining { get; internal set; }
 
-        /// <summary>Unix seconds when recharge started; 0 means not recharging.</summary>
+        /// <summary>
+        /// Unix seconds when recharge started; 0 when not recharging.
+        /// A limited generator with no charges left is always treated as recharging.
+        /// </summary>
         public long RechargeStartedUnixSeconds { get; internal set; }
 
         /// <summary>Creates generator instance state.</summary>

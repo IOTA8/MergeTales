@@ -6,7 +6,9 @@ namespace MergeTales.Core.Generators
         /// <summary>Player tap / command spawns one item.</summary>
         Tap = 0,
 
-        /// <summary>Time-based auto spawn (wired with later tick work).</summary>
+        /// <summary>
+        /// Time-based auto spawn. Reserved for a later release; <c>ContentDatabase</c> rejects it until then.
+        /// </summary>
         Auto = 1
     }
 }

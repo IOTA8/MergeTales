@@ -6,6 +6,9 @@ namespace MergeTales.Core.Generators
     /// <summary>Immutable generator definition (content). Linked from items via <c>ItemDefinition.GeneratorId</c>.</summary>
     public sealed class GeneratorDefinition
     {
+        private readonly DropTableEntry[] _drops;
+        private readonly int[] _weights;
+
         /// <summary>Stable generator id (for example <c>gen_item_a_05</c>).</summary>
         public string Id { get; }
 
@@ -13,7 +16,7 @@ namespace MergeTales.Core.Generators
         public GeneratorKind Kind { get; }
 
         /// <summary>Weighted drop table; weights must be &gt; 0.</summary>
-        public IReadOnlyList<DropTableEntry> Drops { get; }
+        public IReadOnlyList<DropTableEntry> Drops => _drops;
 
         /// <summary>Energy spent per successful spawn.</summary>
         public int EnergyCost { get; }
@@ -33,10 +36,13 @@ namespace MergeTales.Core.Generators
         /// <summary>Empty-cell search used when placing a spawn.</summary>
         public EmptyCellSearch SpawnSearch { get; }
 
+        /// <summary>Drop weights in table order, cached so spawning does not allocate.</summary>
+        internal int[] Weights => _weights;
+
         /// <summary>Creates a generator definition.</summary>
         /// <param name="id">Stable generator id.</param>
         /// <param name="kind">Generator kind.</param>
-        /// <param name="drops">Weighted drop table.</param>
+        /// <param name="drops">Weighted drop table; copied defensively.</param>
         /// <param name="energyCost">Energy per spawn.</param>
         /// <param name="maxCharges">Max charges; 0 = unlimited.</param>
         /// <param name="rechargeSeconds">Seconds to refill.</param>
@@ -56,7 +62,15 @@ namespace MergeTales.Core.Generators
         {
             Id = id;
             Kind = kind;
-            Drops = drops ?? System.Array.Empty<DropTableEntry>();
+            int count = drops != null ? drops.Count : 0;
+            _drops = new DropTableEntry[count];
+            _weights = new int[count];
+            for (int i = 0; i < count; i++)
+            {
+                _drops[i] = drops[i];
+                _weights[i] = drops[i] != null ? drops[i].Weight : 0;
+            }
+
             EnergyCost = energyCost < 0 ? 0 : energyCost;
             MaxCharges = maxCharges < 0 ? 0 : maxCharges;
             RechargeSeconds = rechargeSeconds < 0 ? 0 : rechargeSeconds;

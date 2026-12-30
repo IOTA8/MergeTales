@@ -144,13 +144,28 @@ namespace MergeTales.Core.Chains
                         throw new ArgumentException($"Duplicate generator id '{gen.Id}'.", nameof(generators));
                     }
 
-                    if (gen.Drops == null || gen.Drops.Count == 0)
+                    if (gen.Kind != GeneratorKind.Tap)
+                    {
+                        throw new ArgumentException(
+                            $"Generator '{gen.Id}' kind '{gen.Kind}' is not supported; only Tap generators are available.",
+                            nameof(generators));
+                    }
+
+                    if (gen.SpawnSearch < EmptyCellSearch.SpiralNearest || gen.SpawnSearch > EmptyCellSearch.Random)
+                    {
+                        throw new ArgumentException(
+                            $"Generator '{gen.Id}' has unknown spawn search '{gen.SpawnSearch}'.",
+                            nameof(generators));
+                    }
+
+                    if (gen.Drops.Count == 0)
                     {
                         throw new ArgumentException(
                             $"Generator '{gen.Id}' must have at least one drop entry.",
                             nameof(generators));
                     }
 
+                    long totalWeight = 0;
                     for (int d = 0; d < gen.Drops.Count; d++)
                     {
                         DropTableEntry drop = gen.Drops[d];
@@ -165,6 +180,14 @@ namespace MergeTales.Core.Chains
                         {
                             throw new ArgumentException(
                                 $"Generator '{gen.Id}' drop '{drop.ItemId}' weight must be > 0.",
+                                nameof(generators));
+                        }
+
+                        totalWeight += drop.Weight;
+                        if (totalWeight > int.MaxValue)
+                        {
+                            throw new ArgumentException(
+                                $"Generator '{gen.Id}' total drop weight must fit in a 32-bit signed integer.",
                                 nameof(generators));
                         }
 

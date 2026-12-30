@@ -1,7 +1,6 @@
 using MergeTales.Core.Board;
 using MergeTales.Core.Events;
 using MergeTales.Core.Generators;
-using MergeTales.Core.Random;
 
 namespace MergeTales.Core.Commands
 {
@@ -37,29 +36,12 @@ namespace MergeTales.Core.Commands
             }
 
             int generatorInstanceId = boardCell.ItemInstanceId;
-            RandomState rngBefore = session.Random.State;
-            int energyBefore = session.State.Energy.Current;
-            ItemInstance generatorItem = board.GetItem(generatorInstanceId);
-            int chargesBefore = generatorItem != null && generatorItem.Generator != null
-                ? generatorItem.Generator.ChargesRemaining
-                : int.MinValue;
-
             if (!_generators.CanSpawn(session, generatorInstanceId, out CommandFailure reason))
             {
-                // Assert reject paths stay pure (energy / charges / RNG unchanged).
-                if (session.Random.State.State != rngBefore.State ||
-                    session.Random.State.Increment != rngBefore.Increment ||
-                    session.State.Energy.Current != energyBefore ||
-                    (chargesBefore != int.MinValue &&
-                     generatorItem.Generator != null &&
-                     generatorItem.Generator.ChargesRemaining != chargesBefore))
-                {
-                    session.Random.State = rngBefore;
-                }
-
                 return Reject(session, command, reason);
             }
 
+            int energyBefore = session.State.Energy.Current;
             SpawnResult spawn = _generators.Spawn(session, generatorInstanceId);
             session.Events.Publish(new ItemSpawnedEvent(
                 generatorInstanceId,

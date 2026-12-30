@@ -1,3 +1,4 @@
+using System;
 using MergeTales.Core;
 using MergeTales.Core.Board;
 using MergeTales.Core.Chains;
@@ -147,6 +148,76 @@ namespace MergeTales.Tests.Core.Generators
             Assert.That(b.ItemId == "item_a_01" || b.ItemId == "item_a_02", Is.True);
         }
 
+        [Test]
+        public void TapGenerator_RandomSearch_PicksOpenCellWithSessionRng()
+        {
+            var clock = new ManualClock(1_000);
+            GameSession session = CreateSession(clock, energy: 5, width: 5, height: 1, search: EmptyCellSearch.Random);
+            PlaceGenerator(session, new CellCoord(0, 0), charges: 2);
+            session.State.Board.SetLock(new CellCoord(1, 0), CellLock.Locked);
+            session.State.Board.PlaceNewItem("item_a_01", new CellCoord(2, 0), ItemInstanceFlags.Webbed);
+
+            // The drop is drawn first, then the cell among the two remaining open cells.
+            var expected = new Pcg32Random(1UL);
+            expected.NextWeighted(new[] { 1 });
+            var expectedCell = new CellCoord(3 + expected.NextInt(0, 2), 0);
+
+            CommandResult result = session.Execute(new TapGeneratorCommand(new CellCoord(0, 0)));
+
+            Assert.That(result.Succeeded, Is.True);
+            Assert.That(result.PrimaryCell, Is.EqualTo(expectedCell));
+            Assert.That(session.Random.State.State, Is.EqualTo(expected.State.State));
+        }
+
+        [Test]
+        public void TapGenerator_RandomSearch_BoardFull_RejectsWithoutRng()
+        {
+            var clock = new ManualClock(1_000);
+            GameSession session = CreateSession(clock, energy: 5, width: 2, height: 1, search: EmptyCellSearch.Random);
+            PlaceGenerator(session, new CellCoord(0, 0), charges: 2);
+            session.State.Board.SetLock(new CellCoord(1, 0), CellLock.Locked);
+            RandomState rngBefore = session.Random.State;
+
+            CommandResult result = session.Execute(new TapGeneratorCommand(new CellCoord(0, 0)));
+
+            Assert.That(result.Failure, Is.EqualTo(CommandFailure.BoardFull));
+            Assert.That(session.Random.State.State, Is.EqualTo(rngBefore.State));
+        }
+
+        [Test]
+        public void TapGenerator_WithoutInstanceState_StartsFullyCharged()
+        {
+            var clock = new ManualClock(1_000);
+            GameSession session = CreateSession(clock, energy: 5, width: 2, height: 1, maxCharges: 3);
+            int genId = session.State.Board.PlaceNewItem("gen_item", new CellCoord(0, 0), ItemInstanceFlags.None);
+
+            Assert.That(session.Execute(new TapGeneratorCommand(new CellCoord(0, 0))).Succeeded, Is.True);
+            Assert.That(session.State.Board.GetItem(genId).Generator.ChargesRemaining, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Recharge_StartedAtZero_StillRefills()
+        {
+            var clock = new ManualClock(0);
+            GameSession session = CreateSession(clock, energy: 5, width: 2, height: 1, maxCharges: 1, rechargeSeconds: 30);
+            int genId = PlaceGenerator(session, new CellCoord(0, 0), charges: 1);
+            session.Execute(new TapGeneratorCommand(new CellCoord(0, 0)));
+
+            clock.Advance(30);
+            session.Tick();
+
+            Assert.That(session.State.Board.GetItem(genId).Generator.ChargesRemaining, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ContentDatabase_RejectsUnsupportedGeneratorDefinitions()
+        {
+            Assert.Throws<ArgumentException>(() => BuildContent(1, 30, null, kind: GeneratorKind.Auto));
+            Assert.Throws<ArgumentException>(() => BuildContent(1, 30, null, search: (EmptyCellSearch)99));
+            var overflow = new[] { new DropTableEntry("item_a_01", int.MaxValue), new DropTableEntry("item_a_02", 1) };
+            Assert.Throws<ArgumentException>(() => BuildContent(1, 30, overflow));
+        }
+
         private static int PlaceGenerator(
             GameSession session,
             CellCoord cell,
@@ -167,9 +238,10 @@ namespace MergeTales.Tests.Core.Generators
             int height,
             int maxCharges = 5,
             int rechargeSeconds = 30,
-            DropTableEntry[] drops = null)
+            DropTableEntry[] drops = null,
+            EmptyCellSearch search = EmptyCellSearch.SpiralNearest)
         {
-            ContentDatabase content = BuildContent(maxCharges, rechargeSeconds, drops);
+            ContentDatabase content = BuildContent(maxCharges, rechargeSeconds, drops, search);
             var state = new GameState(
                 new BoardState(width, height),
                 new EnergyState(energy, clock.UtcNowUnixSeconds));
@@ -179,16 +251,19 @@ namespace MergeTales.Tests.Core.Generators
         private static ContentDatabase BuildContent(
             int maxCharges,
             int rechargeSeconds,
-            DropTableEntry[] drops)
+            DropTableEntry[] drops,
+            EmptyCellSearch search = EmptyCellSearch.SpiralNearest,
+            GeneratorKind kind = GeneratorKind.Tap)
         {
             DropTableEntry[] table = drops ?? new[] { new DropTableEntry("item_a_01", 1) };
             var generator = new GeneratorDefinition(
                 "gen_a",
-                GeneratorKind.Tap,
+                kind,
                 table,
                 energyCost: 1,
                 maxCharges: maxCharges,
-                rechargeSeconds: rechargeSeconds);
+                rechargeSeconds: rechargeSeconds,
+                spawnSearch: search);
 
             var items = new[]
             {
