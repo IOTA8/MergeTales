@@ -18,8 +18,11 @@ and fork CI.
 | `MergeTales.Core.Headless` | `netstandard2.1` library that **globs** every `*.cs` under `Packages/com.iota8.mergetales/Runtime/Core/**` |
 | `MergeTales.Core.Headless.Tests` | NUnit tests on a current .NET SDK (`net8.0`) |
 
-New Core source files are compiled automatically; Core PRs do not need to touch
-these projects.
+Shared EditMode fixtures under `Packages/.../Tests/EditMode/TestSupport/` (and
+selected pure-C# Core tests) are **linked** into the headless test project so
+both runners share one source. New Core production files still compile via the
+library glob; new shared tests need a `Compile Include` link (or live under
+`TestSupport/`, which is already globbed).
 
 ## Run locally
 
