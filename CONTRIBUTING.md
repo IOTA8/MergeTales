@@ -27,6 +27,7 @@ Architecture (assemblies, layers, command/event flow, determinism): **[docs/arch
 - Run them from the Unity Test Runner or the command line — see [docs/dev-setup.md](docs/dev-setup.md).
 - New Core logic needs EditMode coverage. Public API changes need XML docs and a changelog line under `[Unreleased]`.
 - Fast headless Core tests (no Unity license) live in `Tools/HeadlessTests/`. Run with `dotnet test Tools/HeadlessTests/MergeTales.HeadlessTests.sln`. CI job name: `headless core tests`.
+- Shared Core fixtures live in `Packages/com.iota8.mergetales/Tests/EditMode/TestSupport/` and are linked into the headless test project.
 - Core purity / determinism guards: `python3 Tools/check-core-purity.py` (add `--self-test` to verify the guards).
 
 ### CI Unity license (maintainers)

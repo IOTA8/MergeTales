@@ -8,6 +8,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <IsPackable>false</IsPackable>
     <RootNamespace>MergeTales.Tests.Headless</RootNamespace>
+    <AssemblyName>MergeTales.Core.Headless.Tests</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,6 +19,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MergeTales.Core.Headless\MergeTales.Core.Headless.csproj" />
+  </ItemGroup>
+
+  <!-- Shared EditMode Core fixtures and pure-C# tests (no UnityEngine). -->
+  <ItemGroup>
+    <Compile Include="..\..\..\Packages\com.iota8.mergetales\Tests\EditMode\TestSupport\**\*.cs" Link="TestSupport\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\..\..\Packages\com.iota8.mergetales\Tests\EditMode\Core\TestSessionsTests.cs" Link="Core\TestSessionsTests.cs" />
   </ItemGroup>
 
 </Project>
