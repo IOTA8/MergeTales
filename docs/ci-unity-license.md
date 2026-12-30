@@ -47,7 +47,31 @@ You may keep a `UNITY_LICENSE` repository secret for other tools or as a backup 
 
 1. Prefer a dedicated Unity ID for CI so local Hub use does not fight CI for seats.
 2. After copying anything from Hub for debugging, **sign out of Unity Hub** on the Mac so the Personal seat is released (Hub 3.7+ has no Return action for Personal).
-3. The matrix uses `max-parallel: 2` because Unity accepts roughly **10 licensing logins per minute** per account; every activate and every return counts as one.
+3. Unity accepts roughly **10 licensing logins per minute** per account; every activate and every return counts as one.
+
+## Login rate limits (code 143.002 / HTTP 401)
+
+When several PRs and a `main` push each start the 4-cell Unity matrix, they can stampede the same Unity ID and fail personal activation with:
+
+```text
+"message" : "User reaches maximum same user attempt retry count"
+"code" : "143.002"
+Status: 401
+```
+
+That is a **login rate limit**, not a bad password. The same check often passes on a quieter PR head.
+
+CI mitigates this without silently dropping required checks:
+
+1. **Per-ref workflow concurrency** (`ci-${{ github.ref }}`, `cancel-in-progress: true`) — a newer commit on the same PR/branch cancels the older run so only the latest head’s checks matter.
+2. **Repo-wide Unity job concurrency** (`group: unity-personal-activation`, `cancel-in-progress: false`, `queue: max`) — at most one Unity test job activates at a time across the repository; other legs wait in a FIFO queue (up to 100 pending) instead of replacing each other.
+3. **`strategy.max-parallel: 1`** on the Unity matrix — one cell at a time inside a single workflow run.
+4. **Staggered start + activation retry** (`.github/actions/unity-test-with-activation-retry`) — paced delay before the first activate; up to **3 attempts** with **60–120 s** backoff when the failure looks like activation rate-limit / 401 / no test XML. Real test failures (result XML present) are **not** retried.
+5. **License return** — each `game-ci/unity-test-runner` attempt returns the Personal seat in the **same** container when it finishes (success or failure after activation). Do **not** add a separate `unity-return-license` step on GitHub-hosted runners: a second container has a different machine id and Unity can reject the return.
+
+Required check **names** stay unchanged: `editmode tests (Unity 6000.0.40f1)`, `playmode tests (Unity 6000.0.40f1)`, `editmode tests (Unity 6000.6.10f1)`, `playmode tests (Unity 6000.6.10f1)`.
+
+If activation still fails with HTTP 401 after retries, wait a minute and re-run the job, or sign out of Hub so the seat is free.
 
 ## Personal license expiry and renewal
 
@@ -66,4 +90,4 @@ Unity Personal seats expire and must be renewed (the seat used for MergeTales CI
 6. Re-run the **CI** workflow on `main` (or open a PR) and confirm EditMode/PlayMode jobs on both `6000.0.40f1` and `6000.6.10f1` activate with `Licensing method: personal` and finish green.
 7. Calendar reminder ~1 week before `StopDate` to renew again.
 
-If activation fails with HTTP 401 while several jobs run, lower concurrency or wait a minute and re-run; that is usually the login rate limit, not a bad password.
+If activation fails with HTTP 401 after the throttling and retries above, wait a minute and re-run; that is usually the login rate limit or a stuck seat, not a bad password.

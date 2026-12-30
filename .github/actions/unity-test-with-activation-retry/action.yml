@@ -1,0 +1,133 @@
+name: Unity test with activation retry
+description: >
+  Run game-ci/unity-test-runner with paced personal activation and up to three
+  attempts when Unity login rate-limits (code 143.002 / HTTP 401). Does not
+  retry when test result XML exists. Relies on unity-test-runner's built-in
+  license return at the end of each attempt.
+
+inputs:
+  unityVersion:
+    description: Unity editor version
+    required: true
+  testMode:
+    description: editmode or playmode
+    required: true
+  artifactsPath:
+    description: Directory for game-ci test artifacts
+    required: true
+  checkName:
+    description: GitHub check name written by game-ci for result annotations
+    required: true
+  githubToken:
+    description: Token passed to unity-test-runner for checks
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Pace personal activation
+      shell: bash
+      run: |
+        set -euo pipefail
+        # Stable per-cell stagger so matrix legs (and overlapping PRs that slip
+        # the concurrency gate) do not hit Unity login in the same second.
+        case "${{ inputs.unityVersion }}-${{ inputs.testMode }}" in
+          6000.0.40f1-editmode) base=15 ;;
+          6000.0.40f1-playmode) base=35 ;;
+          6000.6.10f1-editmode) base=55 ;;
+          6000.6.10f1-playmode) base=75 ;;
+          *) base=20 ;;
+        esac
+        jitter=$(( (GITHUB_RUN_ID + GITHUB_RUN_ATTEMPT * 17) % 20 ))
+        delay=$(( base + jitter ))
+        echo "Waiting ${delay}s before Unity personal activation (pace + stagger)."
+        sleep "${delay}"
+
+    - name: Run tests (attempt 1)
+      id: attempt1
+      continue-on-error: true
+      uses: game-ci/unity-test-runner@v4
+      env:
+        UNITY_EMAIL: ${{ env.UNITY_EMAIL }}
+        UNITY_PASSWORD: ${{ env.UNITY_PASSWORD }}
+      with:
+        unityVersion: ${{ inputs.unityVersion }}
+        testMode: ${{ inputs.testMode }}
+        artifactsPath: ${{ inputs.artifactsPath }}
+        githubToken: ${{ inputs.githubToken }}
+        checkName: ${{ inputs.checkName }}
+
+    - name: Decide activation retry after attempt 1
+      id: retry1
+      if: steps.attempt1.outcome == 'failure'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if bash Tools/ci-unity-activation-retry.sh "${{ inputs.artifactsPath }}"; then
+          delay=$(( 60 + RANDOM % 61 ))
+          echo "::warning::Unity activation rate-limit or missing results after attempt 1; retrying in ${delay}s"
+          echo "retry=true" >> "$GITHUB_OUTPUT"
+          sleep "${delay}"
+          rm -rf "${{ inputs.artifactsPath }}"
+        else
+          echo "retry=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Run tests (attempt 2)
+      id: attempt2
+      if: steps.retry1.outputs.retry == 'true'
+      continue-on-error: true
+      uses: game-ci/unity-test-runner@v4
+      env:
+        UNITY_EMAIL: ${{ env.UNITY_EMAIL }}
+        UNITY_PASSWORD: ${{ env.UNITY_PASSWORD }}
+      with:
+        unityVersion: ${{ inputs.unityVersion }}
+        testMode: ${{ inputs.testMode }}
+        artifactsPath: ${{ inputs.artifactsPath }}
+        githubToken: ${{ inputs.githubToken }}
+        checkName: ${{ inputs.checkName }}
+
+    - name: Decide activation retry after attempt 2
+      id: retry2
+      if: steps.retry1.outputs.retry == 'true' && steps.attempt2.outcome == 'failure'
+      shell: bash
+      run: |
+        set -euo pipefail
+        if bash Tools/ci-unity-activation-retry.sh "${{ inputs.artifactsPath }}"; then
+          delay=$(( 60 + RANDOM % 61 ))
+          echo "::warning::Unity activation rate-limit or missing results after attempt 2; retrying in ${delay}s"
+          echo "retry=true" >> "$GITHUB_OUTPUT"
+          sleep "${delay}"
+          rm -rf "${{ inputs.artifactsPath }}"
+        else
+          echo "retry=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Run tests (attempt 3)
+      id: attempt3
+      if: steps.retry2.outputs.retry == 'true'
+      continue-on-error: true
+      uses: game-ci/unity-test-runner@v4
+      env:
+        UNITY_EMAIL: ${{ env.UNITY_EMAIL }}
+        UNITY_PASSWORD: ${{ env.UNITY_PASSWORD }}
+      with:
+        unityVersion: ${{ inputs.unityVersion }}
+        testMode: ${{ inputs.testMode }}
+        artifactsPath: ${{ inputs.artifactsPath }}
+        githubToken: ${{ inputs.githubToken }}
+        checkName: ${{ inputs.checkName }}
+
+    - name: Require a successful Unity test attempt
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [[ "${{ steps.attempt1.outcome }}" == "success" \
+           || "${{ steps.attempt2.outcome }}" == "success" \
+           || "${{ steps.attempt3.outcome }}" == "success" ]]; then
+          echo "Unity tests succeeded (activation retries exhausted only on failure)."
+          exit 0
+        fi
+        echo "::error::Unity tests failed after activation retries (or a non-retriable failure). See game-ci logs above."
+        exit 1
