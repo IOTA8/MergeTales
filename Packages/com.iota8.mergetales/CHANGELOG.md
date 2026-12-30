@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Core `DropCommand` resolution (move, merge, max-tier swap per D3, locked/webbed rejections per D8) with adjacent unlock on merge.
 - Core command/session skeleton (`ICommand`, `CommandResult`, `EventBus`, `GameSession`) with zero-alloc event publish after warm-up.
 - Core clock and PRNG (`IClock`, `ManualClock`, `SystemClock`, `IRandom`, `Pcg32Random`) with savable state and pinned output vectors.
 - Core board state (`BoardState`, `Cell`, `ItemInstance`) with place / move / remove / swap, monotonic instance ids, and locked / webbed data fields (D8).

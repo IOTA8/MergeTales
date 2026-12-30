@@ -28,13 +28,13 @@ namespace MergeTales.Tests.Core
         }
 
         [Test]
-        public void Execute_Skeleton_RejectsAndPublishes()
+        public void Execute_UnhandledCommand_RejectsAndPublishes()
         {
             GameSession session = CreateSession();
             CommandFailure? seen = null;
             session.Events.Subscribe<CommandRejectedEvent>(e => seen = e.Reason);
 
-            CommandResult result = session.Execute(new DropCommand(new CellCoord(0, 0), new CellCoord(1, 0)));
+            CommandResult result = session.Execute(new UndoCommand());
 
             Assert.That(result.Succeeded, Is.False);
             Assert.That(result.Failure, Is.EqualTo(CommandFailure.UnknownContent));
@@ -46,7 +46,8 @@ namespace MergeTales.Tests.Core
         {
             GameSession session = CreateSession();
             Exception inner = null;
-            session.Events.Subscribe<CommandRejectedEvent>(_ =>
+            session.State.Board.PlaceNewItem("item_a_01", new CellCoord(0, 0), ItemInstanceFlags.None);
+            session.Events.Subscribe<ItemMovedEvent>(_ =>
             {
                 try
                 {
