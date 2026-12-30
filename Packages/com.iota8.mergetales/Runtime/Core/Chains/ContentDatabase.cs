@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using MergeTales.Core.Board;
+using MergeTales.Core.Energy;
 
 namespace MergeTales.Core.Chains
 {
@@ -19,15 +20,22 @@ namespace MergeTales.Core.Chains
         /// <summary>All merge chains keyed by stable id.</summary>
         public IReadOnlyDictionary<string, MergeChain> Chains => _chains;
 
+        /// <summary>Energy regeneration settings for this content pack.</summary>
+        public EnergyConfig Energy { get; }
+
         /// <summary>
         /// Builds a content database from the given definitions.
         /// Applies <see cref="ItemFlags.MaxTier"/> to the last tier of each chain.
         /// </summary>
         /// <param name="items">Item definitions (may omit MaxTier; it is computed).</param>
         /// <param name="chains">Merge chains referencing those items.</param>
-        /// <exception cref="ArgumentNullException">When either argument is null.</exception>
+        /// <param name="energy">Optional energy config; defaults to <see cref="EnergyConfig.Default"/>.</param>
+        /// <exception cref="ArgumentNullException">When items or chains is null.</exception>
         /// <exception cref="ArgumentException">When ids are invalid, duplicated, or chains reference missing items.</exception>
-        public ContentDatabase(IReadOnlyList<ItemDefinition> items, IReadOnlyList<MergeChain> chains)
+        public ContentDatabase(
+            IReadOnlyList<ItemDefinition> items,
+            IReadOnlyList<MergeChain> chains,
+            EnergyConfig energy = null)
         {
             if (items == null)
             {
@@ -39,6 +47,7 @@ namespace MergeTales.Core.Chains
                 throw new ArgumentNullException(nameof(chains));
             }
 
+            Energy = energy ?? EnergyConfig.Default;
             _items = new Dictionary<string, ItemDefinition>(items.Count);
             _chains = new Dictionary<string, MergeChain>(chains.Count);
 

@@ -1,6 +1,7 @@
 using System;
 using MergeTales.Core.Chains;
 using MergeTales.Core.Commands;
+using MergeTales.Core.Energy;
 using MergeTales.Core.Events;
 using MergeTales.Core.Random;
 using MergeTales.Core.Time;
@@ -13,6 +14,7 @@ namespace MergeTales.Core
     public sealed class GameSession
     {
         private readonly DropCommandExecutor _dropExecutor;
+        private readonly IEnergyService _energy;
         private bool _executing;
         private bool _isDirty;
 
@@ -49,13 +51,15 @@ namespace MergeTales.Core
         /// <param name="random">Session PRNG.</param>
         /// <param name="config">Optional config; defaults to <see cref="SessionConfig.Default"/>.</param>
         /// <param name="events">Optional bus; a new bus is created when null.</param>
+        /// <param name="energy">Optional energy service; a default <see cref="EnergyService"/> is used when null.</param>
         public GameSession(
             ContentDatabase content,
             GameState state,
             IClock clock,
             IRandom random,
             SessionConfig config = null,
-            EventBus events = null)
+            EventBus events = null,
+            IEnergyService energy = null)
         {
             Content = content ?? throw new ArgumentNullException(nameof(content));
             State = state ?? throw new ArgumentNullException(nameof(state));
@@ -63,6 +67,7 @@ namespace MergeTales.Core
             Random = random ?? throw new ArgumentNullException(nameof(random));
             Config = config ?? SessionConfig.Default;
             Events = events ?? new EventBus();
+            _energy = energy ?? new EnergyService();
             _dropExecutor = new DropCommandExecutor();
         }
 
@@ -83,9 +88,26 @@ namespace MergeTales.Core
             }
         }
 
+        /// <summary>Validates and applies a <see cref="SpendEnergyCommand"/>.</summary>
+        /// <param name="command">Spend command.</param>
+        /// <returns>Success or <see cref="CommandFailure.NotEnoughEnergy"/>.</returns>
+        public CommandResult Execute(in SpendEnergyCommand command)
+        {
+            BeginExecute();
+            try
+            {
+                Tick();
+                return ApplySpend(in command);
+            }
+            finally
+            {
+                EndExecute();
+            }
+        }
+
         /// <summary>
         /// Validates and applies a command. Commands without a registered handler reject with
-        /// <see cref="CommandFailure.UnknownContent"/>. Prefer the typed <see cref="Execute(in DropCommand)"/> overload for drops.
+        /// <see cref="CommandFailure.UnknownContent"/>. Prefer typed overloads for built-in commands.
         /// </summary>
         /// <typeparam name="TCommand">Command struct type.</typeparam>
         /// <param name="command">Command to execute.</param>
@@ -95,9 +117,14 @@ namespace MergeTales.Core
         {
             if (typeof(TCommand) == typeof(DropCommand))
             {
-                // Route without requiring callers to pick the overload; one box on this uncommon path.
                 DropCommand drop = (DropCommand)(object)command;
                 return Execute(in drop);
+            }
+
+            if (typeof(TCommand) == typeof(SpendEnergyCommand))
+            {
+                SpendEnergyCommand spend = (SpendEnergyCommand)(object)command;
+                return Execute(in spend);
             }
 
             BeginExecute();
@@ -115,12 +142,19 @@ namespace MergeTales.Core
         }
 
         /// <summary>
-        /// Applies time-based updates (energy regen, generator recharge, bubble expiry).
-        /// No-op until those services exist.
+        /// Applies time-based updates (energy regen; generator recharge and bubble expiry later).
         /// </summary>
         public void Tick()
         {
-            _ = Clock.UtcNowUnixSeconds;
+            EnergyConfig config = Content.Energy;
+            EnergyState energy = State.Energy;
+            int previous = energy.Current;
+            int gained = _energy.ApplyRegen(energy, config, Clock.UtcNowUnixSeconds);
+            if (gained != 0 || previous != energy.Current)
+            {
+                Events.Publish(new EnergyChangedEvent(previous, energy.Current, config.MaxEnergy));
+                MarkDirty();
+            }
         }
 
         /// <summary>Clears the dirty flag after a successful save.</summary>
@@ -133,6 +167,37 @@ namespace MergeTales.Core
         internal void MarkDirty()
         {
             _isDirty = true;
+        }
+
+        /// <summary>Energy service used by commands and ticks (internal for generators / tests).</summary>
+        internal IEnergyService EnergyService => _energy;
+
+        private CommandResult ApplySpend(in SpendEnergyCommand command)
+        {
+            if (command.Amount < 0)
+            {
+                CommandResult invalid = CommandResult.Reject(CommandFailure.UnknownContent);
+                Events.Publish(new CommandRejectedEvent(command.Name, invalid.Failure));
+                return invalid;
+            }
+
+            EnergyConfig config = Content.Energy;
+            EnergyState energy = State.Energy;
+            int previous = energy.Current;
+            if (!_energy.TrySpend(energy, config, command.Amount, Clock.UtcNowUnixSeconds))
+            {
+                CommandResult rejected = CommandResult.Reject(CommandFailure.NotEnoughEnergy);
+                Events.Publish(new CommandRejectedEvent(command.Name, rejected.Failure));
+                return rejected;
+            }
+
+            if (previous != energy.Current)
+            {
+                Events.Publish(new EnergyChangedEvent(previous, energy.Current, config.MaxEnergy));
+                MarkDirty();
+            }
+
+            return CommandResult.Ok();
         }
 
         private void BeginExecute()
